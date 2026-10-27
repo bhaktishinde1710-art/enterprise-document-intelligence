@@ -270,6 +270,26 @@ model_cost_dollars_total = _get_or_create_counter(
     labelnames=["model_name"],
 )
 
+# --- M2. Multi-Agent Enterprise Intelligence Metrics ---
+multi_agent_investigations_total = _get_or_create_counter(
+    "multi_agent_investigations_total",
+    "Total multi-agent investigations executed by terminal status, risk level, and recommendation",
+    labelnames=["status", "risk_level", "recommendation"],
+)
+
+multi_agent_risk_scores_histogram = _get_or_create_histogram(
+    "multi_agent_risk_scores_histogram",
+    "Distribution of multi-agent synthesized composite risk scores",
+    labelnames=["risk_level"],
+    buckets=[0.0, 10.0, 25.0, 50.0, 75.0, 90.0, 100.0],
+)
+
+multi_agent_findings_total = _get_or_create_counter(
+    "multi_agent_findings_total",
+    "Total specialist agent findings classified by specialist persona, finding type, and severity",
+    labelnames=["persona", "finding_type", "severity"],
+)
+
 # --- N. Worker Reliability ---
 worker_failures_total = _get_or_create_counter(
     "worker_failures_total",
@@ -513,6 +533,32 @@ def record_worker_retry(task_name: str) -> None:
     """Records a background worker task retry."""
     t_name = (task_name or "background_task").lower()
     worker_retries_total.labels(task_name=t_name).inc()
+
+
+def record_multi_agent_investigation(
+    status: str,
+    risk_level: str,
+    recommendation: str,
+    score: float = 0.0,
+) -> None:
+    """Records multi-agent ensemble investigation status, risk rating, and recommendation."""
+    st = (status or "completed").lower()
+    rl = (risk_level or "low").upper()
+    rec = (recommendation or "human_review").upper()
+    multi_agent_investigations_total.labels(status=st, risk_level=rl, recommendation=rec).inc()
+    multi_agent_risk_scores_histogram.labels(risk_level=rl).observe(max(0.0, min(100.0, score)))
+
+
+def record_multi_agent_finding(
+    persona: str,
+    finding_type: str,
+    severity: str,
+) -> None:
+    """Records specialist finding classified by agent persona, finding type, and severity."""
+    p = (persona or "unknown_specialist").upper()
+    ft = (finding_type or "general_finding").upper()
+    sev = (severity or "info").upper()
+    multi_agent_findings_total.labels(persona=p, finding_type=ft, severity=sev).inc()
 
 
 # =============================================================================

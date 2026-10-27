@@ -26,6 +26,7 @@ import { UserManagementPage } from './pages/users/UserManagementPage';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { APMatchingPage } from './pages/ap/APMatchingPage';
 import { AgentWorkspacePage } from './pages/agent/AgentWorkspacePage';
+import { MultiAgentCommandCenterPage } from './pages/agent/MultiAgentCommandCenterPage';
 import { IntegrationsPage } from './pages/integrations/IntegrationsPage';
 import { TenantsPage } from './pages/tenants/TenantsPage';
 
@@ -50,6 +51,7 @@ export const App: React.FC = () => {
               <Route path="/deadlines" element={<DeadlinesPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/accounts-payable" element={<APMatchingPage />} />
+              <Route path="/multi-agent" element={<MultiAgentCommandCenterPage />} />
               <Route path="/agent" element={<AgentWorkspacePage />} />
               <Route path="/settings" element={<SettingsPage />} />
 

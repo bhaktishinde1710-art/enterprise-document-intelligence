@@ -75,6 +75,16 @@ from app.models.tenant import (
     SupportAccessSession,
     TenantPolicy,
 )
+from app.models.multi_agent import (
+    AgentPersona,
+    MultiAgentSessionStatus,
+    RiskLevel,
+    RecommendationType,
+    DelegationMessageType,
+    MultiAgentSession,
+    SpecialistAgentFinding,
+    AgentDelegationMessage,
+)
 
 __all__ = [
     "Base",
@@ -158,4 +168,13 @@ __all__ = [
     "TenantMembership",
     "SupportAccessSession",
     "TenantPolicy",
+    # Multi-Agent Enterprise Intelligence Models (Phase 9/Evolution)
+    "AgentPersona",
+    "MultiAgentSessionStatus",
+    "RiskLevel",
+    "RecommendationType",
+    "DelegationMessageType",
+    "MultiAgentSession",
+    "SpecialistAgentFinding",
+    "AgentDelegationMessage",
 ]

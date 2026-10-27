@@ -7,6 +7,7 @@ import {
   CheckSquare,
   Receipt,
   Bot,
+  Sparkles,
   FileCheck2,
   Search,
   Bell,
@@ -77,6 +78,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           path: '/accounts-payable',
           icon: <Receipt className="w-4 h-4" />,
           roles: ['ADMIN', 'REVIEWER', 'EMPLOYEE'],
+        },
+        {
+          name: 'Multi-Agent Intelligence',
+          path: '/multi-agent',
+          icon: <Sparkles className="w-4 h-4 text-indigo-400" />,
+          roles: ['ADMIN', 'REVIEWER', 'EMPLOYEE', 'AUDITOR'],
         },
         {
           name: 'DocOps Agent',
