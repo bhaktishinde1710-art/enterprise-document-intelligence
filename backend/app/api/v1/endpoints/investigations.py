@@ -4,7 +4,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_active_user, get_db
+from app.api.deps import get_current_active_user, get_db, require_permissions
+from app.core.rbac import Permission
 from app.core.tenant import get_tenant_context, TenantContext
 from app.models.user import User
 from app.schemas.investigations import (
@@ -140,7 +141,7 @@ def _serialize_session_detail(s) -> InvestigationSessionDetail:
 def create_investigation(
     req: InvestigationStartRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_permissions(Permission.AP_REVIEW)),
     tenant_ctx: Optional[TenantContext] = Depends(get_tenant_context),
 ) -> InvestigationSessionDetail:
     tenant_id = tenant_ctx.tenant_id if tenant_ctx else "default_tenant"
@@ -182,7 +183,7 @@ def list_investigations(
     risk_level: Optional[str] = Query(None, description="Risk level filter: LOW, MEDIUM, HIGH, CRITICAL"),
     resolution_status: Optional[str] = Query(None, description="Resolution filter: OPEN, IN_REVIEW, RESOLVED"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_permissions(Permission.AP_REVIEW)),
     tenant_ctx: Optional[TenantContext] = Depends(get_tenant_context),
 ) -> InvestigationListResponse:
     tenant_id = tenant_ctx.tenant_id if tenant_ctx else "default_tenant"
@@ -212,7 +213,7 @@ def list_investigations(
 def get_investigation(
     id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_permissions(Permission.AP_REVIEW)),
     tenant_ctx: Optional[TenantContext] = Depends(get_tenant_context),
 ) -> InvestigationSessionDetail:
     tenant_id = tenant_ctx.tenant_id if tenant_ctx else "default_tenant"
@@ -235,7 +236,7 @@ def assign_investigation(
     id: str,
     req: InvestigationAssignRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_permissions(Permission.AP_REVIEW)),
     tenant_ctx: Optional[TenantContext] = Depends(get_tenant_context),
 ) -> InvestigationSessionDetail:
     tenant_id = tenant_ctx.tenant_id if tenant_ctx else "default_tenant"
@@ -262,7 +263,7 @@ def request_review(
     id: str,
     req: InvestigationReviewRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_permissions(Permission.AP_REVIEW)),
     tenant_ctx: Optional[TenantContext] = Depends(get_tenant_context),
 ) -> InvestigationSessionDetail:
     tenant_id = tenant_ctx.tenant_id if tenant_ctx else "default_tenant"
@@ -290,7 +291,7 @@ def resolve_investigation(
     id: str,
     req: InvestigationResolveRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_permissions(Permission.AP_APPROVE)),
     tenant_ctx: Optional[TenantContext] = Depends(get_tenant_context),
 ) -> InvestigationSessionDetail:
     tenant_id = tenant_ctx.tenant_id if tenant_ctx else "default_tenant"

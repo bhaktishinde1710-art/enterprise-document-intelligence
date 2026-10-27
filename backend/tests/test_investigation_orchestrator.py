@@ -629,3 +629,70 @@ def test_investigation_api_full_lifecycle(client: TestClient, db_session: Sessio
     assert resolved_data["resolution_status"] == "RESOLVED"
     assert resolved_data["resolution_decision"] == "CREDIT_NOTE_REQUESTED"
     assert "Credit note requested" in resolved_data["resolution_notes"]
+
+
+def test_investigation_rbac_enforcement(client: TestClient, db_session: Session, sample_vendor: Vendor, auth_headers: dict):
+    """Verifies that RBAC permissions strictly enforce AP_REVIEW and AP_APPROVE roles."""
+    uid = uuid.uuid4().hex[:6]
+    # Employee user (no AP_REVIEW, no AP_APPROVE)
+    employee = User(
+        email=f"employee_{uid}@enterprise.io",
+        username=f"emp_{uid}",
+        hashed_password=get_password_hash("EmpPass123!"),
+        role=UserRole.EMPLOYEE,
+        is_active=True,
+    )
+    # Auditor user (has AP_REVIEW, lacks AP_APPROVE)
+    auditor = User(
+        email=f"auditor_{uid}@enterprise.io",
+        username=f"aud_{uid}",
+        hashed_password=get_password_hash("AudPass123!"),
+        role=UserRole.AUDITOR,
+        is_active=True,
+    )
+    db_session.add_all([employee, auditor])
+    db_session.commit()
+    db_session.refresh(employee)
+    db_session.refresh(auditor)
+
+    emp_token = create_access_token(subject=str(employee.id))
+    emp_headers = {"Authorization": f"Bearer {emp_token}"}
+    aud_token = create_access_token(subject=str(auditor.id))
+    aud_headers = {"Authorization": f"Bearer {aud_token}"}
+
+    # 1. Employee cannot view / list investigations
+    resp_emp = client.get("/api/v1/investigations", headers=emp_headers)
+    assert resp_emp.status_code == status.HTTP_403_FORBIDDEN
+
+    # 2. Auditor can view / list investigations
+    resp_aud = client.get("/api/v1/investigations", headers=aud_headers)
+    assert resp_aud.status_code == status.HTTP_200_OK
+
+    # 3. Create an investigation session using Admin
+    doc = make_doc(db_session, "rbac_test_inv.pdf")
+    inv = InvoiceDetails(
+        document_id=doc.id,
+        tenant_id="default_tenant",
+        vendor_id=sample_vendor.id,
+        vendor_name=sample_vendor.name,
+        invoice_number=f"INV-RBAC-{uid}",
+        invoice_date=date.today(),
+        total_amount=1000.0,
+    )
+    db_session.add(inv)
+    db_session.commit()
+    orch = InvestigationOrchestrator()
+    session = orch.start_investigation(db=db_session, tenant_id="default_tenant", invoice_id=inv.id)
+
+    # 4. Auditor CAN inspect the investigation
+    resp_aud_get = client.get(f"/api/v1/investigations/{session.session_uuid}", headers=aud_headers)
+    assert resp_aud_get.status_code == status.HTTP_200_OK
+
+    # 5. Auditor CANNOT resolve the investigation (requires AP_APPROVE)
+    resp_aud_resolve = client.post(
+        f"/api/v1/investigations/{session.session_uuid}/resolve",
+        json={"decision": "APPROVE_MANUAL", "notes": "Auditor attempting approval"},
+        headers=aud_headers,
+    )
+    assert resp_aud_resolve.status_code == status.HTTP_403_FORBIDDEN
+

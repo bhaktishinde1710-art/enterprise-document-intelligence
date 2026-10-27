@@ -3,7 +3,8 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_active_user, get_db
+from app.api.deps import get_current_active_user, get_db, require_permissions
+from app.core.rbac import Permission
 from app.models.user import User
 from app.schemas.investigations import AgentStatusResponse
 from app.services.multi_agent.investigation_orchestrator import InvestigationOrchestrator
@@ -22,7 +23,7 @@ orchestrator = InvestigationOrchestrator()
 )
 def get_agents_status(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_permissions(Permission.AP_REVIEW)),
 ) -> List[AgentStatusResponse]:
     statuses = orchestrator.get_agents_status(db)
     return [AgentStatusResponse(**s) for s in statuses]

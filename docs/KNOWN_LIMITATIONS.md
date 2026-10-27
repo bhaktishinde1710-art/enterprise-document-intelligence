@@ -1,62 +1,35 @@
-# System Capabilities & Known Limitations
+# Known Limitations & Enterprise Boundaries
 
-## 1. Overview
-
-This document provides transparent documentation of known architectural, statistical, operational, and data-specific limitations of the **Enterprise Document Intelligence Platform**.
+This document provides transparent documentation of known architectural boundaries, technical limitations, and unimplemented integrations in the Multi-Agent Enterprise Finance, Procurement & Risk Intelligence Platform.
 
 ---
 
-## 2. Machine Learning & Dataset Limitations
-
-### Synthetic Training Data Scope
-- **Training Baseline**: The current document classification baseline was trained on a synthetic dataset of 360 documents (120 invoices, 120 contracts, 120 forms) split 70% train, 15% validation, and 15% test.
-- **Language**: English only (`en`). Multilingual contracts, foreign language invoices, and multi-script forms are not currently supported.
-- **Visual Artifacts**: Synthetic documents lack authentic physical scanning artifacts such as heavy skew, paper folds, coffee stains, carbon copy degradation, and thermal receipt fading.
-- **Handwriting**: Handwritten cursive notes, margin annotations, and freeform signatures are detected as layout blocks or PII regions, but accurate character-level transcription requires a dedicated handwriting/HTR model.
-
-### Minimum Sample Thresholds for Retraining
-- Retraining pre-flight checks enforce a minimum dataset size ($N \ge 30$ samples) with a minimum of 5 samples per class.
-- Retraining jobs triggered with fewer samples will be rejected with `DATA_VALIDATION_FAILED` to prevent model collapse.
+## 1. No Automated Financial Disbursements
+- **Deliberate Design Limitation:** The platform deliberately **does not** initiate automated bank transfers, ACH disbursements, or credit adjustments.
+- **Rationale:** In enterprise finance operations, automated disbursements based on AI recommendations present unacceptable financial and compliance risks.
+- **Enforcement:** Resolution decisions (`APPROVE_MANUAL`, `CREDIT_NOTE_REQUESTED`, `REJECT_INVOICE`, `DISPUTED`) record audit flags and prepare downstream tasks for human AP personnel. All payment releases must occur within existing ERP authorization matrixes.
 
 ---
 
-## 3. OCR & Layout Analysis Limitations
-
-### Orientation & Resolution Dependencies
-- Tesseract OCR operates reliably on scans of at least 150 DPI with less than 5 degrees of rotational skew.
-- Inverted documents (180 degrees) or scans below 100 DPI will experience substantial OCR confidence degradation ($<0.70$), automatically triggering the `REVIEW_REQUIRED` workflow.
-
-### Complex Multi-Column and Nested Tables
-- While standard invoice line-item grids and two-column contracts are segmented accurately, deeply nested tables without visible borderlines or complex financial prospectuses may require human reviewer alignment.
+## 2. ERP System Integration Gaps
+- **Current State:** The platform provides fully normalized relational schemas and REST APIs for Vendors, Purchase Orders, Goods Receipts, and Invoices.
+- **Integration Boundary:** Direct bi-directional live connectors (e.g. SAP RFC/BAPI, Oracle NetSuite SuiteTalk, Workday Financials) are **not implemented out of the box**.
+- **Workaround:** Enterprise ingestion currently operates via batch staging endpoints (`/api/v1/ap/reconcile`), JSON payload imports, or document OCR extraction. Direct ERP synchronizers require custom webhook/middleware deployment.
 
 ---
 
-## 4. Statistical Drift Monitoring
-
-### Minimum Window Sample Size
-- The Population Stability Index (PSI) and Kolmogorov-Smirnov (KS) distribution tests require a minimum reference sample ($N \ge 30$) and current inference window ($N \ge 20$) before computing statistical distance.
-- Windows with fewer inference records report status `INSUFFICIENT_DATA`. The system intentionally refuses to report statistical drift conclusions when sample sizes are inadequate.
+## 3. Data Sufficiency Thresholds for AI Telemetry
+- **Supplier Scoring:** The Supplier Intelligence Agent enforces a minimum threshold of $\ge 3$ completed transaction cycles (PO + GRN) before generating reliable performance ratings. Suppliers with fewer transactions will receive `INSUFFICIENT_SUPPLIER_HISTORY` notices and a baseline risk score (15.0).
+- **Cash Flow Projections:** The Forecasting & BI Agent requires $\ge 3$ historical monthly billing cycles to project debt trends. If historical depth is insufficient, forward predictive modeling is disabled to prevent hallucinated run-rates.
 
 ---
 
-## 5. Architectural & Scalability Limitations
-
-### Single-Host Concurrency
-- In the current Docker Compose deployment:
-  - Document processing is executed asynchronously in the backend process thread pool.
-  - Model retraining enforces a singleton concurrency lock (`threading.Lock` + active database job status check). Concurrent retraining triggers are rejected with HTTP 409 Conflict.
-- For high-throughput enterprise production (>100,000 documents/day), the architecture should be extended to:
-  - Distributed task workers using Celery / Redis / RabbitMQ.
-  - S3 / MinIO compatible object storage replacing local persistent volumes.
-  - Kubernetes / Helm deployment with horizontal pod autoscaling.
+## 4. OCR & Vision Engine Fallback
+- **PaddleOCR:** PaddleOCR integration is configured with an automated fallback. On platforms lacking CUDA GPUs or required PaddleOCR runtime binaries, the system automatically falls back to Tesseract OCR and pypdfium2 extraction.
+- **Scanned Image Degradation:** Extremely degraded scans (< 150 DPI) or handwritten invoices may require human-in-the-loop validation via the Review Queue.
 
 ---
 
-## 6. Security & Governance Boundaries
-
-### Strict Non-Auto-Deploy Policy
-- Retrained model candidates are **never automatically deployed to production**, regardless of metric performance.
-- An explicit administrative decision (`POST /api/v1/retraining/jobs/{id}/approve` or `reject`) is mandatory.
-
-### Windows Docker Desktop Daemon Dependency
-- On Windows development workstations, the Docker Desktop application must be running in the background for Docker daemon named pipe connections (`//./pipe/dockerDesktopLinuxEngine`). If Docker Desktop is stopped, `docker compose config` will validate the configuration, but container startup (`docker compose up`) requires starting Docker Desktop.
+## 5. Client-Side Chunk Size Optimization
+- **Production Asset Warning:** The minified single bundle `dist/assets/index-BvgquA-S.js` currently exceeds 500 kB (1,231 kB minified, 297 kB gzipped) due to large charting and visualization libraries (`recharts`, Lucide icons).
+- **Recommended Future Enhancement:** Implement code-splitting via `React.lazy()` and dynamic imports for specialized analytics and monitoring views to optimize initial page load times on low-bandwidth networks.

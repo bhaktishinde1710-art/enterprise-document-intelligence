@@ -58,16 +58,25 @@ export const DashboardPage: React.FC = () => {
     setIsLoading(true);
     try {
       // 1. Fetch investigations
-      const invRes = await investigationService.listInvestigations({ page: 1, page_size: 10 });
+      const invRes = await investigationService.listInvestigations({ page: 1, page_size: 15 });
       setInvestigations(invRes.items);
 
-      // Sum discrepancy exposures
+      // Sum real discrepancy exposures from actual case findings
       let discSum = 0;
-      invRes.items.forEach((item) => {
-        if (item.reconciliation_risk_score > 0) {
-          discSum += item.reconciliation_risk_score * 45; // Estimated exposure index
-        }
-      });
+      await Promise.all(
+        invRes.items.slice(0, 5).map(async (item) => {
+          try {
+            const detail = await investigationService.getInvestigation(item.session_uuid);
+            const caseExp = detail.findings.reduce(
+              (acc, f) => acc + (f.financial_impact && f.financial_impact > 0 ? f.financial_impact : 0),
+              0
+            );
+            discSum += caseExp;
+          } catch {
+            // ignore
+          }
+        })
+      );
       setTotalDiscrepancyValue(discSum);
 
       // 2. Fetch agent status

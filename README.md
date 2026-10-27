@@ -1,31 +1,32 @@
-# Enterprise Document Intelligence Platform
+# Multi-Agent Enterprise Finance, Procurement & Risk Intelligence Platform
 
-> **An Enterprise-Grade Document AI + MLOps + Full-Stack System for Invoices, Contracts, and Forms.**
+> **An Enterprise-Grade Autonomous Multi-Agent AI System + Document Intelligence + MLOps Platform for AP Automation, Contract Compliance, and Forensic Risk Mitigation.**
 
 ---
 
 ## 📌 1. Project Purpose & Core Capabilities
 
-The **Enterprise Document Intelligence Platform** is an end-to-end, multi-container system that automates the transformation of unstructured enterprise documents (PDFs, scans, images) into structured, validated data.
+The **Multi-Agent Enterprise Finance, Procurement & Risk Intelligence Platform** automates the end-to-end audit, reconciliation, and discrepancy resolution lifecycle across unstructured documents (invoices, contracts, warehouse receipts) and enterprise financial master records.
 
 ### Key Capabilities
+- **Autonomous Multi-Agent Investigation Architecture**:
+  - **Finance Matching Agent**: Deterministic 3-way matching between invoice, PO, and goods receipt notes (GRN). Identifies price variances, quantity shortfalls, and line-item math mismatches.
+  - **Supplier Intelligence Agent**: Analyzes vendor reliability, delivery timeliness, quality rejection rates, and data sufficiency thresholds ($\ge 3$ cycles).
+  - **Contract Compliance Agent**: Flags expired commercial agreements, cumulative monetary cap overruns, early payment settlement discounts (e.g. 2/10 Net 30), and active SLA penalty clauses.
+  - **Fraud & Anomaly Agent**: Detects duplicate invoice numbers, invoice splitting/structuring under internal approval limits ($10k / $50k), and altered remittance bank details.
+  - **Forecasting & BI Agent**: Categorizes overdue debt into standard aging buckets (0-30d, 31-60d, 61-90d, 90+d) and projects run-rate obligations with data sufficiency guardrails.
+  - **Workflow Resolution Agent**: Synthesizes cross-agent consensus, produces actionable follow-up tasks, and drafts vendor communications marked `DRAFT_PENDING_APPROVAL` (never auto-sent).
+- **Human-in-the-Loop Review & Case Resolution**:
+  - Full case assignment, missing document requests, and formal resolution decisions (`APPROVE_MANUAL`, `CREDIT_NOTE_REQUESTED`, `REJECT_INVOICE`, `DISPUTED`).
+  - Strict human authorization controls: **zero automated disbursements**.
 - **OCR & Spatial Layout Analysis**: High-accuracy text extraction via Tesseract with bounding box coordinates, layout segmentation, and reading order reconstruction.
 - **AI Document Classification**: TF-IDF Vectorization + Logistic Regression classifier categorizing documents into `INVOICE`, `CONTRACT`, and `FORM` with confidence thresholds.
-- **Hierarchical Field Extraction**:
-  - **Invoices**: Vendors, invoice numbers, line items, subtotals, taxes, and total amounts.
-  - **Contracts**: Parties, effective/expiry dates, governing law, notice periods, and liability caps.
-  - **Forms**: Key-value fields, checkboxes, applicant identity, and completeness ratios.
-- **Deterministic Business Validation Engine**: Automated cross-field math checks (e.g. $\text{subtotal} + \text{tax} = \text{total}$) and completeness rules.
-- **Human-in-the-Loop Review Queue**: Low-confidence or failed validations auto-route to review workspaces with audit-logged corrections.
-- **Privacy & PII Protection**: Automated detection of emails, phone numbers, and SSNs with non-destructive redactions producing separate visual artifacts.
-- **Deadline Tracking & Scheduled Notifications**: Automated detection of invoice payment dates and contract renewal/notice deadlines with sweep notifications.
-- **Enterprise Search**: Full-text and structured faceted search with RBAC row-level scoping.
-- **MLOps & Governance Lifecycle**:
-  - DVC dataset versioning and provenance tracking.
-  - MLflow experiment tracking and model registry.
-  - Statistical data drift monitoring (PSI and Kolmogorov-Smirnov tests).
-  - Controlled automated model retraining pipeline with human approval and safe rollback gates.
-- **Production Containerization & Observability**: Multi-service Docker Compose with Prometheus metrics exposition and provisioned Grafana dashboards.
+- **Hierarchical Field Extraction & Deterministic Validation**: Automated cross-field math checks, completeness rules, and PII redaction.
+- **Enterprise Security & Observability**:
+  - Granular RBAC with permission matrix (`AP_REVIEW`, `AP_APPROVE`).
+  - Immutable audit trail persisted in PostgreSQL with strict ORM event listener protections.
+  - Prometheus metrics exposition and provisioned Grafana dashboards.
+  - DVC dataset versioning and MLflow experiment tracking.
 
 ---
 
@@ -192,27 +193,54 @@ docker compose down
 
 ---
 
-## 7. Testing Commands
+## 6. Demonstration Seed Dataset Command
 
-### Backend Automated Test Suite
-```bash
-cd backend
-python -m pytest tests/ -v
-```
-*Executes all 245 unit, integration, and E2E regression tests across 24 modules.*
+To seed the 5 coherent fictional demonstration scenarios (Apex clean match, NexaTech variance, Valyrian expired contract, Meridian fraud alert, NovaTech data sufficiency), run:
 
-### Run Phase 24 E2E Integration Suite Only
 ```bash
-cd backend
-python -m pytest tests/test_e2e_integration_phase24.py -v
+docker exec doc_intelligence_backend python -m app.scripts.seed_demo_investigations
 ```
+*Note: This command is idempotent, strictly fictional, and is never executed automatically on normal startup.*
+
+---
+
+## 7. Testing & Verification Commands
+
+### Full Backend Automated Test Suite
+```bash
+docker exec doc_intelligence_backend pytest /app/backend/tests
+```
+*Executes all 365 unit, integration, and E2E regression tests across 34 modules (365 passed, 0 failed).*
+
+### Multi-Agent Orchestrator Suite Only
+```bash
+docker exec doc_intelligence_backend pytest /app/backend/tests/test_investigation_orchestrator.py
+```
+*Executes all 11 multi-agent tests verifying error isolation, math checks, contract rules, fraud anomaly detection, and RBAC enforcement (11 passed).*
+
+### End-to-End Workflow Verification Script
+```bash
+docker exec doc_intelligence_backend python /app/backend/tests/verify_multi_agent_e2e_workflow.py
+```
+*Verifies 8 sequential phases: real JWT login, listing, detail fetch, reviewer assignment, documentation request, human resolution, immutable audit trail verification, and agent status.*
 
 ### Frontend TypeScript & Production Build Verification
 ```bash
 cd frontend
+npx tsc --noEmit
 npm run build
 ```
-*Compiles 1,606 modules with zero errors using TypeScript static checks (`tsc`) and Vite.*
+*Compiles 2,424 modules with zero errors using TypeScript static checks (`tsc`) and Vite.*
+
+---
+
+## 8. Documentation Index
+
+- [`docs/MULTI_AGENT_ARCHITECTURE.md`](docs/MULTI_AGENT_ARCHITECTURE.md): Specialist agent responsibilities, execution lifecycle, timeout boundaries, and deterministic math.
+- [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md): Complete navigation and scenario demonstration script for stakeholders.
+- [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md): Detailed verification metrics, test inventories, and health statuses.
+- [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md): Transparent boundaries (no automated disbursements, ERP connectors, OCR fallbacks).
+
 
 ---
 
