@@ -1,0 +1,65 @@
+groups:
+  - name: document_intelligence_alerts
+    rules:
+      - alert: BackendServiceDown
+        expr: up{job="document-intelligence-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Document Intelligence Backend is unreachable"
+          description: "Prometheus failed to scrape the FastAPI backend service for more than 1 minute."
+
+      - alert: HighHttpErrorRate
+        expr: sum(rate(http_requests_total{status_code=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Elevated HTTP 5xx Server Error Rate (> 5%)"
+          description: "Backend HTTP 5xx error rate is currently {{ $value | humanizePercentage }} over a 5-minute window."
+
+      - alert: HighHttpLatency
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) > 2.0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P95 HTTP Latency Exceeds 2 Seconds"
+          description: "95th percentile request latency is {{ $value | humanizeDuration }}."
+
+      - alert: ModelDriftDetected
+        expr: sum(drift_alerts_total) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Statistical Data or Model Drift Detected"
+          description: "One or more drift metrics exceeded threshold. Active production model remains serving; review recommended."
+
+      - alert: ExcessiveReviewBacklog
+        expr: sum(review_queue_size{status="PENDING"}) > 50
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Human Review Queue Backlog Elevated"
+          description: "Pending human-in-the-loop review queue items count is {{ $value }}."
+
+      - alert: HighValidationFailureRate
+        expr: sum(rate(validation_failures_total[5m])) / sum(rate(validation_runs_total[5m])) > 0.30
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High Validation Failure Rate (> 30%)"
+          description: "Deterministic validation rule failures have spiked above 30% of validation executions."
+
+      - alert: DatabaseConnectionDegraded
+        expr: db_health_status == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database Connectivity Degraded"
+          description: "Backend database health probe reported disconnected or high latency."

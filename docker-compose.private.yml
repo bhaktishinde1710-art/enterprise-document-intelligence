@@ -1,0 +1,118 @@
+# =============================================================================
+# Enterprise Document Intelligence Platform — Private / On-Premises Deployment
+# Single-tenant isolated deployment profile for air-gapped / enterprise environments.
+# =============================================================================
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: doc_intelligence_postgres_private
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_secure_private_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-document_intelligence}
+    volumes:
+      - private_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-document_intelligence}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - private_net
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: doc_intelligence_backend_private
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Private Deployment Configuration
+      DEPLOYMENT_MODE: private
+      DEFAULT_TENANT_ID: ${PRIVATE_TENANT_ID:-default_tenant}
+      ALLOW_PUBLIC_REGISTRATION: "false"
+      ALLOW_TENANT_CREATION: "false"
+      ENFORCE_TENANT_ISOLATION: "true"
+      REQUIRE_AUDITED_SUPPORT_ACCESS: "false"
+      
+      # Database connection
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres_secure_private_pw}@postgres:5432/${POSTGRES_DB:-document_intelligence}
+      ENVIRONMENT: production
+      DEBUG: "false"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SECRET_KEY: ${SECRET_KEY:-replace-with-customer-vault-secret-key-min-32-chars}
+      
+      # Local / Air-Gapped Storage
+      UPLOAD_DIR: /app/storage/uploads
+      PROCESSED_DIR: /app/storage/processed
+      CLASSIFIER_MODEL_PATH: /app/models/registry/classifier
+      EXTRACTION_MODEL_PATH: /app/models/registry/extraction
+      LAYOUT_MODEL_PATH: /app/models/registry/layout
+      
+      # Model Inference & Agent Settings (Local / Offline)
+      AGENT_PROVIDER: ${AGENT_PROVIDER:-deterministic_fallback}
+      AGENT_MODEL_ENDPOINT: ${AGENT_MODEL_ENDPOINT:-http://ollama:11434/v1}
+      AGENT_MODEL_NAME: ${AGENT_MODEL_NAME:-llama3.2}
+      
+      # Initial Customer Admin Credentials
+      ADMIN_EMAIL: ${CUSTOMER_ADMIN_EMAIL:-admin@customer.internal}
+      ADMIN_PASSWORD: ${CUSTOMER_ADMIN_PASSWORD:-CustomerVaultAdmin2026!}
+    volumes:
+      - private_doc_storage:/app/storage
+      - private_model_artifacts:/app/models
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - private_net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: doc_intelligence_frontend_private
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:80/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - private_net
+
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    container_name: doc_intelligence_prometheus_private
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - private_prometheus_data:/prometheus
+    networks:
+      - private_net
+
+volumes:
+  private_postgres_data:
+  private_doc_storage:
+  private_model_artifacts:
+  private_prometheus_data:
+
+networks:
+  private_net:
+    driver: bridge

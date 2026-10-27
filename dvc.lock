@@ -1,0 +1,198 @@
+schema: '2.0'
+stages:
+  preprocess:
+    cmd: python ml/preprocessing/preprocess.py
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: 84df767126a6be6514735f63d8d92049.dir
+      size: 970898
+      nfiles: 364
+    - path: ml/preprocessing/preprocess.py
+      hash: md5
+      md5: bdbd850fffca95513f4da41533a1fff5
+      size: 11910
+    params:
+      params.yaml:
+        base:
+          project_name: enterprise-document-intelligence
+          random_seed: 42
+          target_device: cpu
+        data:
+          version: v1.0.0-synthetic-base
+          raw_dir: data/raw
+          interim_dir: data/interim
+          processed_dir: data/processed
+          evaluation_dir: data/evaluation
+          train_split: 0.7
+          val_split: 0.15
+          test_split: 0.15
+          supported_types:
+          - invoice
+          - contract
+          - form
+          validation:
+            min_samples_per_split: 10
+            max_imbalance_ratio: 1.25
+            allow_leakage: false
+            min_char_length: 50
+          provenance:
+            source: Synthetic Enterprise Document Generator
+            license: MIT License / Internal Synthetic Enterprise Benchmark
+            is_production_data: false
+            preprocessing_version: v1.2.0
+            known_limitations: Synthetic template generation; lacks scanned OCR 
+              noise, handwriting, complex nested tables, and non-English 
+              scripts. Not approved as a production dataset.
+        preprocessing:
+          ocr_engine: tesseract
+          ocr_dpi: 300
+          image_max_size: 1024
+          text_lower: false
+          remove_extra_whitespace: true
+          max_sequence_length: 512
+    outs:
+    - path: data/processed/classification/dataset_manifest.json
+      hash: md5
+      md5: b765727e1158a01e1be1a63f0561d13f
+      size: 2336
+    - path: data/processed/classification/dataset_provenance.json
+      hash: md5
+      md5: e417a9f8136215c67884946a5fe2c5c2
+      size: 955
+    - path: data/processed/classification/test.jsonl
+      hash: md5
+      md5: f0ff0448bc1ee2a4032a0fe135a7f0e4
+      size: 156491
+    - path: data/processed/classification/train.jsonl
+      hash: md5
+      md5: e73277c61dffa73a6e4cf72a24d5c33f
+      size: 735060
+    - path: data/processed/classification/val.jsonl
+      hash: md5
+      md5: 78df09bbb00773c9ff75784eac273c31
+      size: 157049
+  validate:
+    cmd: python ml/preprocessing/validate_dataset.py
+    deps:
+    - path: data/processed/classification/test.jsonl
+      hash: md5
+      md5: f0ff0448bc1ee2a4032a0fe135a7f0e4
+      size: 156491
+    - path: data/processed/classification/train.jsonl
+      hash: md5
+      md5: e73277c61dffa73a6e4cf72a24d5c33f
+      size: 735060
+    - path: data/processed/classification/val.jsonl
+      hash: md5
+      md5: 78df09bbb00773c9ff75784eac273c31
+      size: 157049
+    - path: ml/preprocessing/validate_dataset.py
+      hash: md5
+      md5: dbe36669531ad5ff82ea804abb5ad429
+      size: 12130
+    params:
+      params.yaml:
+        data:
+          version: v1.0.0-synthetic-base
+          raw_dir: data/raw
+          interim_dir: data/interim
+          processed_dir: data/processed
+          evaluation_dir: data/evaluation
+          train_split: 0.7
+          val_split: 0.15
+          test_split: 0.15
+          supported_types:
+          - invoice
+          - contract
+          - form
+          validation:
+            min_samples_per_split: 10
+            max_imbalance_ratio: 1.25
+            allow_leakage: false
+            min_char_length: 50
+          provenance:
+            source: Synthetic Enterprise Document Generator
+            license: MIT License / Internal Synthetic Enterprise Benchmark
+            is_production_data: false
+            preprocessing_version: v1.2.0
+            known_limitations: Synthetic template generation; lacks scanned OCR 
+              noise, handwriting, complex nested tables, and non-English 
+              scripts. Not approved as a production dataset.
+    outs:
+    - path: data/processed/classification/validation_report.json
+      hash: md5
+      md5: 502883b113405551e19f6f659249ae5c
+      size: 1711
+  train_classifier:
+    cmd: python ml/training/train_classifier.py
+    deps:
+    - path: data/processed/classification/train.jsonl
+      hash: md5
+      md5: e73277c61dffa73a6e4cf72a24d5c33f
+      size: 735060
+    - path: data/processed/classification/val.jsonl
+      hash: md5
+      md5: 78df09bbb00773c9ff75784eac273c31
+      size: 157049
+    - path: ml/training/train_classifier.py
+      hash: md5
+      md5: e8336aeb37d5ed2426d70242bce5529e
+      size: 675
+    params:
+      params.yaml:
+        classification:
+          model_architecture: tfidf_linear_svm
+          transformer_backbone: distilbert-base-uncased
+          confidence_threshold: 0.75
+          batch_size: 16
+          learning_rate: 2e-05
+          epochs: 5
+          weight_decay: 0.01
+    outs:
+    - path: models/registry/classifier/active
+      hash: md5
+      md5: da6e299b3693936b5acc500205c8f34f.dir
+      size: 310606
+      nfiles: 4
+    - path: models/registry/classifier/v1.0.0/metadata.json
+      hash: md5
+      md5: 4491f677ab4dd769e786f333c34eeeca
+      size: 800
+    - path: models/registry/classifier/v1.0.0/metrics.json
+      hash: md5
+      md5: 6bfab37fde8fb108136fa123f085b99b
+      size: 502
+    - path: models/registry/classifier/v1.0.0/model.joblib
+      hash: md5
+      md5: 08406009d2a3227644f30e5fcb8b7c2e
+      size: 125711
+    - path: models/registry/classifier/v1.0.0/vectorizer.joblib
+      hash: md5
+      md5: 601af789ccaef97e2c7eb456b6ee3410
+      size: 183593
+  evaluate:
+    cmd: python ml/evaluation/evaluate_models.py
+    deps:
+    - path: data/processed/classification/test.jsonl
+      hash: md5
+      md5: f0ff0448bc1ee2a4032a0fe135a7f0e4
+      size: 156491
+    - path: ml/evaluation/evaluate_models.py
+      hash: md5
+      md5: d3fe5ef63f8841d03056522b0ec401b3
+      size: 1658
+    - path: models/registry/classifier/active
+      hash: md5
+      md5: da6e299b3693936b5acc500205c8f34f.dir
+      size: 310606
+      nfiles: 4
+    outs:
+    - path: metrics/evaluation_metrics.json
+      hash: md5
+      md5: a2272b8228a15a804b43b03597e628d8
+      size: 663
+    - path: models/registry/classifier/v1.0.0/test_evaluation.json
+      hash: md5
+      md5: 440d586843af0599cb4e49d16f554863
+      size: 867

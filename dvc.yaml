@@ -1,0 +1,55 @@
+stages:
+  preprocess:
+    cmd: python ml/preprocessing/preprocess.py
+    deps:
+      - data/raw
+      - ml/preprocessing/preprocess.py
+    params:
+      - base
+      - data
+      - preprocessing
+    outs:
+      - data/processed/classification/train.jsonl
+      - data/processed/classification/val.jsonl
+      - data/processed/classification/test.jsonl
+      - data/processed/classification/dataset_manifest.json
+      - data/processed/classification/dataset_provenance.json
+
+  validate:
+    cmd: python ml/preprocessing/validate_dataset.py
+    deps:
+      - data/processed/classification/train.jsonl
+      - data/processed/classification/val.jsonl
+      - data/processed/classification/test.jsonl
+      - ml/preprocessing/validate_dataset.py
+    params:
+      - data
+    outs:
+      - data/processed/classification/validation_report.json
+
+  train_classifier:
+    cmd: python ml/training/train_classifier.py
+    deps:
+      - data/processed/classification/train.jsonl
+      - data/processed/classification/val.jsonl
+      - ml/training/train_classifier.py
+    params:
+      - classification
+    outs:
+      - models/registry/classifier/active
+      - models/registry/classifier/v1.0.0/model.joblib
+      - models/registry/classifier/v1.0.0/vectorizer.joblib
+      - models/registry/classifier/v1.0.0/metadata.json
+      - models/registry/classifier/v1.0.0/metrics.json
+
+  evaluate:
+    cmd: python ml/evaluation/evaluate_models.py
+    deps:
+      - models/registry/classifier/active
+      - data/processed/classification/test.jsonl
+      - ml/evaluation/evaluate_models.py
+    outs:
+      - models/registry/classifier/v1.0.0/test_evaluation.json
+    metrics:
+      - metrics/evaluation_metrics.json:
+          cache: false

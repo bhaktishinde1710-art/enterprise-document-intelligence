@@ -1,0 +1,82 @@
+# ============================================================
+# Enterprise Document Intelligence Platform - Pipeline Parameters
+# ============================================================
+
+base:
+  project_name: enterprise-document-intelligence
+  random_seed: 42
+  target_device: cpu
+
+data:
+  version: v1.0.0-synthetic-base
+  raw_dir: data/raw
+  interim_dir: data/interim
+  processed_dir: data/processed
+  evaluation_dir: data/evaluation
+  train_split: 0.70
+  val_split: 0.15
+  test_split: 0.15
+  supported_types:
+    - invoice
+    - contract
+    - form
+  validation:
+    min_samples_per_split: 10
+    max_imbalance_ratio: 1.25
+    allow_leakage: false
+    min_char_length: 50
+  provenance:
+    source: Synthetic Enterprise Document Generator
+    license: MIT License / Internal Synthetic Enterprise Benchmark
+    is_production_data: false
+    preprocessing_version: v1.2.0
+    known_limitations: "Synthetic template generation; lacks scanned OCR noise, handwriting, complex nested tables, and non-English scripts. Not approved as a production dataset."
+
+preprocessing:
+  ocr_engine: tesseract
+  ocr_dpi: 300
+  image_max_size: 1024
+  text_lower: false
+  remove_extra_whitespace: true
+  max_sequence_length: 512
+
+classification:
+  model_architecture: tfidf_linear_svm
+  transformer_backbone: distilbert-base-uncased
+  confidence_threshold: 0.75
+  batch_size: 16
+  learning_rate: 2e-5
+  epochs: 5
+  weight_decay: 0.01
+
+extraction:
+  confidence_threshold: 0.70
+  enable_layout_features: true
+  fuzzy_match_threshold: 80
+
+validation:
+  invoice_math_tolerance: 0.05
+  min_invoice_fields:
+    - invoice_number
+    - vendor_name
+    - total_amount
+    - invoice_date
+  min_contract_fields:
+    - contract_title
+    - parties
+    - effective_date
+  min_form_fields:
+    - form_name
+    - person_name
+
+drift_detection:
+  psi_threshold: 0.25
+  ks_alpha: 0.05
+  chi2_alpha: 0.05
+  window_size: 100
+  reference_sample_size: 500
+
+retraining:
+  min_reviewed_samples: 50
+  f1_approval_threshold: 0.88
+  auto_deploy: false

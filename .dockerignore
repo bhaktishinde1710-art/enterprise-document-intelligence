@@ -1,0 +1,48 @@
+# Version control
+.git
+.gitignore
+
+# Python virtual environments & bytecode
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node & Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+
+# MLOps & Experiment artifacts
+.dvc/
+dvc_remote/
+mlruns/
+*.db
+*.sqlite3
+
+# Local storage and sensitive files
+.env
+.env.*
+!.env.example
+storage/uploads/*
+!storage/uploads/.gitkeep
+storage/processed/*
+!storage/processed/.gitkeep
+
+# IDE & Editor artifacts
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Documentation & tests not needed in image
+docs/
+tests/
+*.md

@@ -1,0 +1,10 @@
+{
+  "backup_name": "edip_backup_20261027_145146",
+  "created_at": "2026-10-27T14:51:46.549735+00:00",
+  "archive_file": "edip_backup_20261027_145146.tar.gz",
+  "archive_size_bytes": 77,
+  "sha256_checksum": "876e8e95f521849c8d0ce84cafcf9f5c413babbdc6f5ae7f8999bc914e0a19c3",
+  "files_count": 0,
+  "format": "tar.gz",
+  "status": "COMPLETED"
+}
