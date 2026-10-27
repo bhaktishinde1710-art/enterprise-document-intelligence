@@ -29,6 +29,10 @@ import { AgentWorkspacePage } from './pages/agent/AgentWorkspacePage';
 import { MultiAgentCommandCenterPage } from './pages/agent/MultiAgentCommandCenterPage';
 import { IntegrationsPage } from './pages/integrations/IntegrationsPage';
 import { TenantsPage } from './pages/tenants/TenantsPage';
+import { InvestigationCenterPage } from './pages/investigations/InvestigationCenterPage';
+import { InvestigationWorkspacePage } from './pages/investigations/InvestigationWorkspacePage';
+import { SuppliersPage } from './pages/suppliers/SuppliersPage';
+import { AnalyticsPage } from './pages/analytics/AnalyticsPage';
 
 export const App: React.FC = () => {
   return (
@@ -51,7 +55,12 @@ export const App: React.FC = () => {
               <Route path="/deadlines" element={<DeadlinesPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/accounts-payable" element={<APMatchingPage />} />
+              <Route path="/investigations" element={<InvestigationCenterPage />} />
+              <Route path="/investigations/:id" element={<InvestigationWorkspacePage />} />
+              <Route path="/agents" element={<MultiAgentCommandCenterPage />} />
               <Route path="/multi-agent" element={<MultiAgentCommandCenterPage />} />
+              <Route path="/suppliers" element={<SuppliersPage />} />
+              <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/agent" element={<AgentWorkspacePage />} />
               <Route path="/settings" element={<SettingsPage />} />
 
