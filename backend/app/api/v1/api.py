@@ -19,6 +19,8 @@ from app.api.v1.endpoints import (
     tenants,
     sso,
     multi_agent,
+    investigations,
+    agents,
 )
 
 api_router = APIRouter()
@@ -42,4 +44,6 @@ api_router.include_router(workflow.router, prefix="/workflow", tags=["AP Approva
 api_router.include_router(integrations.router, prefix="/integrations", tags=["Integrations, Public API & Webhooks"])
 api_router.include_router(tenants.router, prefix="/tenants", tags=["SaaS Tenancy & Organizations"])
 api_router.include_router(multi_agent.router, prefix="/multi-agent", tags=["Multi-Agent Enterprise Intelligence"])
+api_router.include_router(investigations.router, prefix="/investigations", tags=["Multi-Agent Investigations & AP Resolutions"])
+api_router.include_router(agents.router, prefix="/agents", tags=["Specialist Agents"])
 

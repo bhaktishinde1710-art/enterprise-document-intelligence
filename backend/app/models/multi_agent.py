@@ -27,6 +27,12 @@ class AgentPersona(str, enum.Enum):
     RECONCILIATION_SPECIALIST = "RECONCILIATION_SPECIALIST"
     PROCUREMENT_SPECIALIST = "PROCUREMENT_SPECIALIST"
     FRAUD_RISK_SPECIALIST = "FRAUD_RISK_SPECIALIST"
+    FINANCE_MATCHING_AGENT = "FINANCE_MATCHING_AGENT"
+    SUPPLIER_INTELLIGENCE_AGENT = "SUPPLIER_INTELLIGENCE_AGENT"
+    CONTRACT_COMPLIANCE_AGENT = "CONTRACT_COMPLIANCE_AGENT"
+    FRAUD_ANOMALY_AGENT = "FRAUD_ANOMALY_AGENT"
+    FORECASTING_BI_AGENT = "FORECASTING_BI_AGENT"
+    WORKFLOW_RESOLUTION_AGENT = "WORKFLOW_RESOLUTION_AGENT"
 
 
 class MultiAgentSessionStatus(str, enum.Enum):
@@ -113,6 +119,23 @@ class MultiAgentSession(Base):
     iterations_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     duration_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
+    # Investigation & Workflow Resolution Tracking
+    assigned_to_user_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    resolution_status: Mapped[str] = mapped_column(
+        String(50), default="OPEN", index=True, nullable=False
+    )
+    resolution_decision: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    resolution_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_by_user_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    agent_execution_statuses_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    tasks_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    audit_trail_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
@@ -126,7 +149,9 @@ class MultiAgentSession(Base):
     # Relationships
     case: Mapped[Optional["APWorkflowCase"]] = relationship("APWorkflowCase")
     document: Mapped[Optional["Document"]] = relationship("Document")
-    user: Mapped[Optional["User"]] = relationship("User")
+    user: Mapped[Optional["User"]] = relationship("User", foreign_keys=[user_id])
+    assigned_to_user: Mapped[Optional["User"]] = relationship("User", foreign_keys=[assigned_to_user_id])
+    resolved_by_user: Mapped[Optional["User"]] = relationship("User", foreign_keys=[resolved_by_user_id])
     findings: Mapped[List["SpecialistAgentFinding"]] = relationship(
         "SpecialistAgentFinding",
         back_populates="session",
