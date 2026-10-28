@@ -150,6 +150,18 @@ class Settings(BaseSettings):
     AGENT_DEFAULT_TENANT: str = "default_tenant"
     AGENT_MAX_TOKENS_PER_TURN: int = 4096
 
+    # Private Enterprise Finance Copilot & RAG (Phase 11)
+    COPILOT_ENABLED: bool = True
+    COPILOT_LLM_PROVIDER: str = "deterministic"  # options: deterministic, ollama, openai_compatible
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_CHAT_MODEL: str = "llama3.2"
+    OLLAMA_EMBEDDING_MODEL: str = "nomic-embed-text"
+    COPILOT_REQUIRE_LOCAL_INFERENCE: bool = False
+    COPILOT_REQUEST_TIMEOUT_SECONDS: float = 60.0
+    COPILOT_MAX_RETRIEVED_CHUNKS: int = 5
+    COPILOT_CONTEXT_WINDOW_TOKENS: int = 4096
+    COPILOT_CONVERSATION_RETENTION_DAYS: int = 90
+
     # Frontend CORS
     FRONTEND_URL: str = "http://localhost:5173"
     BACKEND_CORS_ORIGINS: List[str] = [

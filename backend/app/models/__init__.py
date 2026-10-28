@@ -85,6 +85,12 @@ from app.models.multi_agent import (
     SpecialistAgentFinding,
     AgentDelegationMessage,
 )
+from app.models.copilot import (
+    CopilotConversation,
+    CopilotMessage,
+    CopilotMessageRole,
+    DocumentChunk,
+)
 
 __all__ = [
     "Base",
@@ -177,4 +183,9 @@ __all__ = [
     "MultiAgentSession",
     "SpecialistAgentFinding",
     "AgentDelegationMessage",
+    # Private Enterprise Finance Copilot & RAG (Phase 11)
+    "CopilotConversation",
+    "CopilotMessage",
+    "CopilotMessageRole",
+    "DocumentChunk",
 ]

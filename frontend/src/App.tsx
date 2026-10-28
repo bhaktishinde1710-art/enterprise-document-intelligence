@@ -33,6 +33,7 @@ import { InvestigationCenterPage } from './pages/investigations/InvestigationCen
 import { InvestigationWorkspacePage } from './pages/investigations/InvestigationWorkspacePage';
 import { SuppliersPage } from './pages/suppliers/SuppliersPage';
 import { AnalyticsPage } from './pages/analytics/AnalyticsPage';
+import { FinanceCopilotPage } from './pages/copilot/FinanceCopilotPage';
 
 export const App: React.FC = () => {
   return (
@@ -61,6 +62,7 @@ export const App: React.FC = () => {
               <Route path="/multi-agent" element={<MultiAgentCommandCenterPage />} />
               <Route path="/suppliers" element={<SuppliersPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route path="/copilot" element={<FinanceCopilotPage />} />
               <Route path="/agent" element={<AgentWorkspacePage />} />
               <Route path="/settings" element={<SettingsPage />} />
 

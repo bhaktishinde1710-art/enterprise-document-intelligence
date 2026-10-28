@@ -16,6 +16,12 @@ The **Multi-Agent Enterprise Finance, Procurement & Risk Intelligence Platform**
   - **Fraud & Anomaly Agent**: Detects duplicate invoice numbers, invoice splitting/structuring under internal approval limits ($10k / $50k), and altered remittance bank details.
   - **Forecasting & BI Agent**: Categorizes overdue debt into standard aging buckets (0-30d, 31-60d, 61-90d, 90+d) and projects run-rate obligations with data sufficiency guardrails.
   - **Workflow Resolution Agent**: Synthesizes cross-agent consensus, produces actionable follow-up tasks, and drafts vendor communications marked `DRAFT_PENDING_APPROVAL` (never auto-sent).
+- **Private Enterprise Finance Copilot & Layout-Aware Document RAG**:
+  - Conversational interface at `/copilot` for querying authorized documents, invoices, purchase orders, contracts, investigations, and supplier analytics.
+  - **Private Inference Tier**: Dual-mode architecture supporting local Ollama models (`llama3.2`, `nomic-embed-text`) and a built-in deterministic offline intelligence engine with zero external dependencies.
+  - **Zero Public Internet Egress**: Corporate documents, pricing, and bank details never exit the secure enterprise perimeter.
+  - **Evidence Grounding & Verified Citations**: Every generated statement is backed by verifiable document citations (filename, page number, clause heading).
+  - **Governance Safeguards**: Strict draft quarantine for supplier messages; zero automated monetary disbursements.
 - **Human-in-the-Loop Review & Case Resolution**:
   - Full case assignment, missing document requests, and formal resolution decisions (`APPROVE_MANUAL`, `CREDIT_NOTE_REQUESTED`, `REJECT_INVOICE`, `DISPUTED`).
   - Strict human authorization controls: **zero automated disbursements**.
@@ -218,6 +224,12 @@ docker exec doc_intelligence_backend pytest /app/backend/tests/test_investigatio
 ```
 *Executes all 11 multi-agent tests verifying error isolation, math checks, contract rules, fraud anomaly detection, and RBAC enforcement (11 passed).*
 
+### Private Finance Copilot Test Suite
+```bash
+docker exec doc_intelligence_backend pytest /app/backend/tests/test_copilot.py -v
+```
+*Executes all 11 unit and integration tests covering RAG chunking, citation verification, prompt injection defense, specialist tool execution, and tenant isolation (11 passed).*
+
 ### End-to-End Workflow Verification Script
 ```bash
 docker exec doc_intelligence_backend python /app/backend/tests/verify_multi_agent_e2e_workflow.py
@@ -236,6 +248,10 @@ npm run build
 
 ## 8. Documentation Index
 
+- [`docs/COPILOT_ARCHITECTURE.md`](docs/COPILOT_ARCHITECTURE.md): System design, RAG pipeline, specialist tool integration, dual-mode private inference tier.
+- [`docs/COPILOT_SETUP.md`](docs/COPILOT_SETUP.md): Setup instructions for Ollama local inference, Docker copilot profile, and deterministic offline engine.
+- [`docs/COPILOT_SECURITY.md`](docs/COPILOT_SECURITY.md): Zero-egress privacy, tenant isolation, prompt injection defenses, and zero automated disbursements.
+- [`docs/COPILOT_EVALUATION.md`](docs/COPILOT_EVALUATION.md): Test verification matrix, benchmark metrics, groundedness rates, and latency targets.
 - [`docs/MULTI_AGENT_ARCHITECTURE.md`](docs/MULTI_AGENT_ARCHITECTURE.md): Specialist agent responsibilities, execution lifecycle, timeout boundaries, and deterministic math.
 - [`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md): Complete navigation and scenario demonstration script for stakeholders.
 - [`docs/TEST_RESULTS.md`](docs/TEST_RESULTS.md): Detailed verification metrics, test inventories, and health statuses.

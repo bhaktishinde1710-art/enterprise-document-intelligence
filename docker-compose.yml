@@ -138,6 +138,25 @@ services:
     networks:
       - doc_intelligence_net
 
+  ollama:
+    image: ollama/ollama:latest
+    container_name: doc_intelligence_ollama
+    restart: unless-stopped
+    profiles:
+      - copilot
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - doc_intelligence_net
+
 volumes:
   postgres_data:
     driver: local
@@ -150,6 +169,8 @@ volumes:
   prometheus_data:
     driver: local
   grafana_data:
+    driver: local
+  ollama_models:
     driver: local
 
 networks:

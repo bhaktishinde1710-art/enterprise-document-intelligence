@@ -21,6 +21,7 @@ from app.api.v1.endpoints import (
     multi_agent,
     investigations,
     agents,
+    copilot,
 )
 
 api_router = APIRouter()
@@ -46,4 +47,6 @@ api_router.include_router(tenants.router, prefix="/tenants", tags=["SaaS Tenancy
 api_router.include_router(multi_agent.router, prefix="/multi-agent", tags=["Multi-Agent Enterprise Intelligence"])
 api_router.include_router(investigations.router, prefix="/investigations", tags=["Multi-Agent Investigations & AP Resolutions"])
 api_router.include_router(agents.router, prefix="/agents", tags=["Specialist Agents"])
+api_router.include_router(copilot.router, prefix="/copilot", tags=["Private Enterprise Finance Copilot"])
+
 

@@ -24,6 +24,7 @@ import {
   Share2,
   Building2,
   ChevronDown,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { UserRole } from '../../types/auth';
@@ -87,6 +88,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           name: 'Specialist Agents',
           path: '/agents',
           icon: <Bot className="w-4 h-4 text-indigo-400" />,
+        },
+        {
+          name: 'Finance Copilot',
+          path: '/copilot',
+          icon: <Sparkles className="w-4 h-4 text-purple-400" />,
+          badge: 'AI',
         },
         {
           name: '3-Way AP Matching',
