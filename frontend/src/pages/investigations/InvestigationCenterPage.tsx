@@ -11,7 +11,8 @@ import {
   RefreshCw,
   ArrowRight,
   ShieldAlert,
-  Sparkles,
+  X,
+  Building,
 } from 'lucide-react';
 import { investigationService } from '../../services/investigationService';
 import {
@@ -23,7 +24,6 @@ import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { EmptyState } from '../../components/common/EmptyState';
-import { apService } from '../../services/apService';
 
 export const InvestigationCenterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -56,7 +56,6 @@ export const InvestigationCenterPage: React.FC = () => {
       setInvestigations(data.items);
       setTotalCount(data.total);
     } catch {
-      // Gracefully handle empty or error
       setInvestigations([]);
       setTotalCount(0);
     } finally {
@@ -87,7 +86,7 @@ export const InvestigationCenterPage: React.FC = () => {
     }
   };
 
-  // Filter client-side by search query if text entered
+  // Client-side text filter
   const filteredItems = investigations.filter((item) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
@@ -100,25 +99,22 @@ export const InvestigationCenterPage: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+      {/* 1. Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <div className="flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-brand-600 mb-1">
-            <FileSearch className="w-4 h-4" />
-            <span>Autonomous Risk Orchestration</span>
-          </div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Investigation Center</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Audit, investigate, and resolve complex invoice discrepancies with 6 specialist agents.
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Investigations</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Reconcile invoices, purchase orders, and contracts with multi-agent consensus and discrepancy analysis.
           </p>
         </div>
 
-        <div className="flex items-center space-x-2 shrink-0">
+        <div className="flex items-center space-x-2.5 shrink-0">
           <Button
             variant="outline"
             size="sm"
             onClick={fetchInvestigations}
-            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+            leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />}
+            disabled={isLoading}
           >
             Refresh
           </Button>
@@ -133,161 +129,177 @@ export const InvestigationCenterPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="p-3 bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80">
+      {/* 2. Filters & Search */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col md:flex-row gap-3 items-center justify-between">
+        <div className="relative w-full md:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search by UUID or summary..."
+            placeholder="Search by case ID or summary..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 focus:bg-white"
           />
         </div>
 
-        <div className="flex items-center space-x-2 w-full sm:w-auto">
-          {/* Status Filter */}
+        <div className="flex items-center flex-wrap gap-2.5 w-full md:w-auto">
+          {/* Status filter */}
           <select
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-700 focus:ring-1 focus:ring-brand-500 font-medium"
+            className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 text-slate-700 focus:bg-white"
           >
             <option value="ALL">All Statuses</option>
-            <option value="OPEN">Status: OPEN</option>
-            <option value="IN_REVIEW">Status: IN_REVIEW</option>
-            <option value="RESOLVED">Status: RESOLVED</option>
+            <option value="OPEN">Open Cases</option>
+            <option value="IN_REVIEW">In Review</option>
+            <option value="RESOLVED">Resolved</option>
           </select>
 
-          {/* Risk Filter */}
+          {/* Risk Level filter */}
           <select
             value={riskFilter}
             onChange={(e) => {
               setRiskFilter(e.target.value);
               setPage(1);
             }}
-            className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-700 focus:ring-1 focus:ring-brand-500 font-medium"
+            className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 text-slate-700 focus:bg-white"
           >
-            <option value="ALL">All Risks</option>
-            <option value="CRITICAL">Risk: CRITICAL</option>
-            <option value="HIGH">Risk: HIGH</option>
-            <option value="MEDIUM">Risk: MEDIUM</option>
-            <option value="LOW">Risk: LOW</option>
+            <option value="ALL">All Risk Levels</option>
+            <option value="CRITICAL">Critical Risk</option>
+            <option value="HIGH">High Risk</option>
+            <option value="MEDIUM">Medium Risk</option>
+            <option value="LOW">Low Risk</option>
           </select>
+
+          {(searchQuery || statusFilter !== 'ALL' || riskFilter !== 'ALL') && (
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                setStatusFilter('ALL');
+                setRiskFilter('ALL');
+                setPage(1);
+              }}
+              className="text-xs text-rose-600 hover:underline px-2 py-1 font-medium"
+            >
+              Reset
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Cases Table */}
-      <Card className="p-0 overflow-hidden">
-        {isLoading ? (
-          <div className="py-16 flex flex-col items-center justify-center space-y-2">
-            <LoadingSpinner size="md" />
-            <span className="text-xs text-slate-500">Loading active investigations...</span>
-          </div>
-        ) : filteredItems.length === 0 ? (
-          <div className="py-12">
-            <EmptyState
-              title="No Investigations Found"
-              description="No investigation cases match your active filters or search criteria."
-              icon={<FileSearch className="w-10 h-10 text-slate-400" />}
-              action={
-                <Button variant="primary" size="sm" onClick={() => setLaunchModalOpen(true)}>
-                  Launch First Investigation
-                </Button>
-              }
-            />
-          </div>
-        ) : (
+      {/* 3. Investigations Table */}
+      {isLoading ? (
+        <div className="bg-white rounded-xl border border-slate-200 p-16 text-center flex flex-col items-center justify-center">
+          <LoadingSpinner size="md" />
+          <p className="text-xs text-slate-500 font-medium mt-3">Loading investigations repository...</p>
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <EmptyState
+          icon={<FileSearch className="w-8 h-8 text-slate-300" />}
+          title={searchQuery || statusFilter !== 'ALL' || riskFilter !== 'ALL' ? 'No Matching Cases' : 'No Investigations Found'}
+          description={
+            searchQuery || statusFilter !== 'ALL' || riskFilter !== 'ALL'
+              ? 'No cases matched the selected criteria. Reset filters to view all investigations.'
+              : 'No discrepancy investigations logged yet. Launch a new investigation to audit invoice reconciliation.'
+          }
+          action={
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => setLaunchModalOpen(true)}
+            >
+              New Investigation
+            </Button>
+          }
+        />
+      ) : (
+        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th className="py-3 px-4">Case / Session ID</th>
-                  <th className="py-3 px-4">Composite Risk</th>
+                  <th className="py-3 px-4">Investigation ID</th>
                   <th className="py-3 px-4">Recommendation</th>
-                  <th className="py-3 px-4">4-Axis Breakdown</th>
+                  <th className="py-3 px-4">Risk Level</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Created At</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                  <th className="py-3 px-4">Last Updated</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-normal">
-                {filteredItems.map((item) => (
+                {filteredItems.map((inv) => (
                   <tr
-                    key={item.session_uuid}
-                    onClick={() => navigate(`/investigations/${item.session_uuid}`)}
-                    className="hover:bg-slate-50/80 cursor-pointer transition-colors"
+                    key={inv.session_uuid}
+                    onClick={() => navigate(`/investigations/${inv.session_uuid}`)}
+                    className="hover:bg-slate-50/70 cursor-pointer transition-colors"
                   >
                     <td className="py-3.5 px-4">
                       <div className="flex flex-col">
-                        <span className="font-mono font-bold text-slate-900">{item.session_uuid}</span>
-                        <span className="text-[10px] text-slate-400 font-mono">Tenant: {item.tenant_id}</span>
+                        <span className="font-mono font-bold text-slate-900">{inv.session_uuid}</span>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          Tenant: {inv.tenant_id}
+                        </span>
                       </div>
+                    </td>
+
+                    <td className="py-3.5 px-4">
+                      <span className="font-medium text-slate-800">
+                        {inv.recommendation.replace(/_/g, ' ')}
+                      </span>
                     </td>
 
                     <td className="py-3.5 px-4">
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
-                          item.risk_level === 'CRITICAL'
-                            ? 'bg-rose-100 text-rose-800 border-rose-300'
-                            : item.risk_level === 'HIGH'
-                            ? 'bg-orange-100 text-orange-800 border-orange-300'
-                            : item.risk_level === 'MEDIUM'
-                            ? 'bg-amber-100 text-amber-800 border-amber-300'
-                            : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                          inv.risk_level === 'CRITICAL'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : inv.risk_level === 'HIGH'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : inv.risk_level === 'MEDIUM'
+                            ? 'bg-slate-100 text-slate-700 border-slate-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                         }`}
                       >
-                        {item.risk_level} ({item.composite_risk_score.toFixed(1)})
+                        <span className="w-1.5 h-1.5 rounded-full bg-current mr-1.5 opacity-80" />
+                        {inv.risk_level} ({inv.composite_risk_score.toFixed(1)})
                       </span>
-                    </td>
-
-                    <td className="py-3.5 px-4 font-mono font-semibold text-slate-800 text-[11px]">
-                      {item.recommendation}
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center space-x-2 text-[10px] font-mono text-slate-500">
-                        <span title="Reconciliation Risk">R:{item.reconciliation_risk_score.toFixed(0)}</span>
-                        <span>•</span>
-                        <span title="Procurement Risk">P:{item.procurement_risk_score.toFixed(0)}</span>
-                        <span>•</span>
-                        <span title="Fraud Risk">F:{item.fraud_risk_score.toFixed(0)}</span>
-                        <span>•</span>
-                        <span title="Operational Risk">O:{item.operational_risk_score.toFixed(0)}</span>
-                      </div>
                     </td>
 
                     <td className="py-3.5 px-4">
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          item.resolution_status === 'RESOLVED'
+                          inv.resolution_status === 'RESOLVED'
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : item.resolution_status === 'IN_REVIEW'
+                            : inv.resolution_status === 'IN_REVIEW'
                             ? 'bg-amber-50 text-amber-700 border border-amber-200'
                             : 'bg-blue-50 text-blue-700 border border-blue-200'
                         }`}
                       >
-                        {item.resolution_status}
+                        {inv.resolution_status || 'OPEN'}
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-4 text-slate-500 font-mono text-[11px]">
-                      {new Date(item.created_at).toLocaleDateString()}
+                    <td className="py-3.5 px-4 font-mono text-slate-400">
+                      {new Date(inv.created_at).toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          navigate(`/investigations/${item.session_uuid}`);
+                          navigate(`/investigations/${inv.session_uuid}`);
                         }}
-                        className="p-1 rounded text-slate-400 hover:text-brand-600 hover:bg-slate-100"
-                        title="Open Investigation Dossier"
+                        className="px-2.5 py-1 rounded text-xs font-medium text-brand-600 hover:bg-brand-50 transition-colors"
                       >
-                        <ArrowRight className="w-4 h-4" />
+                        View Dossier
                       </button>
                     </td>
                   </tr>
@@ -295,107 +307,92 @@ export const InvestigationCenterPage: React.FC = () => {
               </tbody>
             </table>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Pagination */}
-        {totalCount > pageSize && (
-          <div className="p-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>
-              Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, totalCount)} of {totalCount} cases
-            </span>
-            <div className="flex space-x-1">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page * pageSize >= totalCount}
-                onClick={() => setPage(page + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        )}
-      </Card>
-
-      {/* Launch New Investigation Modal */}
+      {/* 4. Launch Investigation Modal */}
       {launchModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleLaunchInvestigation}
-            className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4"
-          >
-            <div className="flex items-center space-x-2 text-brand-700">
-              <Sparkles className="w-5 h-5 text-brand-600" />
-              <h3 className="text-sm font-bold text-slate-900">Start Multi-Agent Investigation</h3>
-            </div>
-            <p className="text-xs text-slate-500">
-              Dispatches 6 specialist agents to analyze PO variances, warehouse receipts, contracts, and fraud anomalies.
-            </p>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Target Invoice ID (Optional)
-              </label>
-              <input
-                type="number"
-                min="1"
-                placeholder="e.g. 1 (Leave blank to audit latest available invoice)"
-                value={targetInvoiceId}
-                onChange={(e) => setTargetInvoiceId(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-1 focus:ring-brand-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Audit Strictness Profile</label>
-              <select
-                value={strictness}
-                onChange={(e) => setStrictness(e.target.value as any)}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-1 focus:ring-brand-500 bg-white"
-              >
-                <option value="STANDARD">STANDARD (2% price tolerance, dual-threshold splitting checks)</option>
-                <option value="STRICT">STRICT (0% price tolerance, zero threshold deviation)</option>
-                <option value="LENIENT">LENIENT (5% price tolerance, advisory alerts only)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Unit Price Tolerance (%)
-              </label>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="20"
-                value={priceTolerancePct}
-                onChange={(e) => setPriceTolerancePct(Number(e.target.value))}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-1 focus:ring-brand-500"
-              />
-            </div>
-
-            <div className="flex justify-end space-x-2 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                type="button"
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-2xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Start Multi-Agent Investigation</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Orchestrate 6 specialist agents to analyze discrepancies.
+                </p>
+              </div>
+              <button
                 onClick={() => setLaunchModalOpen(false)}
+                className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100"
               >
-                Cancel
-              </Button>
-              <Button variant="primary" size="sm" type="submit" isLoading={isLaunching}>
-                Dispatch Agents
-              </Button>
+                <X className="w-4 h-4" />
+              </button>
             </div>
-          </form>
+
+            <form onSubmit={handleLaunchInvestigation} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Target Invoice ID (Optional)
+                </label>
+                <input
+                  type="number"
+                  placeholder="Leave empty for synthetic/default invoice"
+                  value={targetInvoiceId}
+                  onChange={(e) => setTargetInvoiceId(e.target.value)}
+                  className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Reconciliation Strictness
+                </label>
+                <select
+                  value={strictness}
+                  onChange={(e: any) => setStrictness(e.target.value)}
+                  className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-500"
+                >
+                  <option value="STANDARD">Standard (2.0% variance tolerance)</option>
+                  <option value="STRICT">Strict (Zero tolerance audit)</option>
+                  <option value="LENIENT">Lenient (5.0% threshold)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Price Variance Tolerance (%)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="20"
+                  value={priceTolerancePct}
+                  onChange={(e) => setPriceTolerancePct(Number(e.target.value))}
+                  className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-500"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end space-x-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setLaunchModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  isLoading={isLaunching}
+                >
+                  Launch Case
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

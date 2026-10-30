@@ -7,20 +7,20 @@ import {
   Trash2,
   FileText,
   FileSearch,
-  ShieldAlert,
-  Building,
-  CheckCircle2,
-  AlertTriangle,
-  Clock,
   Lock,
-  ChevronDown,
-  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   RefreshCw,
   ExternalLink,
   Bot,
-  HelpCircle,
   MessageSquare,
+  AlertCircle,
+  CheckCircle2,
+  HelpCircle,
+  Clock,
+  Building,
   Scale,
+  ShieldAlert,
 } from 'lucide-react';
 import { copilotService } from '../../services/copilotService';
 import {
@@ -29,10 +29,8 @@ import {
   CopilotMessage,
   CopilotHealthResponse,
 } from '../../types/copilot';
-import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
-import { EmptyState } from '../../components/common/EmptyState';
 
 export const FinanceCopilotPage: React.FC = () => {
   const [conversations, setConversations] = useState<CopilotConversationSummary[]>([]);
@@ -43,24 +41,20 @@ export const FinanceCopilotPage: React.FC = () => {
   const [inputPrompt, setInputPrompt] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSending, setIsSending] = useState<boolean>(false);
-  const [expandedThought, setExpandedThought] = useState<Record<string, boolean>>({});
-  const [expandedEvidence, setExpandedEvidence] = useState<Record<string, boolean>>({});
+  const [showHistory, setShowHistory] = useState<boolean>(true);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Suggested prompt pills
-  const suggestedPrompts = [
-    { label: 'Why was invoice INV-2026-NEXA-202 flagged?', icon: <AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> },
-    { label: 'Explain the risk score of investigation mas_af4a4037604d432a.', icon: <FileSearch className="w-3.5 h-3.5 text-blue-500" /> },
-    { label: 'Which investigations have unresolved discrepancies?', icon: <Clock className="w-3.5 h-3.5 text-orange-500" /> },
-    { label: 'Show suppliers with unresolved high-risk cases.', icon: <Building className="w-3.5 h-3.5 text-rose-500" /> },
-    { label: 'Summarize contract MSA-APEX-2026 and identify payment obligations.', icon: <Scale className="w-3.5 h-3.5 text-emerald-500" /> },
-    { label: 'What evidence supports the fraud anomaly warning for Meridian?', icon: <ShieldAlert className="w-3.5 h-3.5 text-purple-500" /> },
-    { label: 'How does the Finance Matching Agent work?', icon: <Bot className="w-3.5 h-3.5 text-indigo-500" /> },
-    { label: 'Draft a supplier clarification email for NexaTech.', icon: <MessageSquare className="w-3.5 h-3.5 text-teal-500" /> },
+  // Exact 4 canonical suggested questions from prompt
+  const suggestedQuestions = [
+    'Find invoices with mismatched purchase orders.',
+    'Which contracts are expiring soon?',
+    'Summarize the open high-risk investigations.',
+    'Explain the discrepancy in this invoice.',
   ];
 
-  // Fetch health and initial conversation list
   useEffect(() => {
     fetchHealth();
     fetchConversations();
@@ -71,7 +65,6 @@ export const FinanceCopilotPage: React.FC = () => {
       const data = await copilotService.getHealth();
       setHealth(data);
     } catch {
-      // Fallback state
       setHealth({
         status: 'limited_mode',
         provider: 'deterministic',
@@ -116,14 +109,15 @@ export const FinanceCopilotPage: React.FC = () => {
       setConversations([newConv, ...conversations]);
       setActiveConvId(newConv.conversation_uuid);
       setActiveConversation({ ...newConv, messages: [] });
+      inputRef.current?.focus();
     } catch (err: any) {
-      alert(err?.response?.data?.detail || 'Failed to initialize new conversation.');
+      alert(err?.response?.data?.detail || 'Failed to initialize new chat.');
     }
   };
 
   const handleDeleteConversation = async (uuid: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!window.confirm('Are you sure you want to delete this conversation and its audit history?')) return;
+    if (!window.confirm('Are you sure you want to delete this chat session?')) return;
     try {
       await copilotService.deleteConversation(uuid);
       const remaining = conversations.filter((c) => c.conversation_uuid !== uuid);
@@ -137,7 +131,7 @@ export const FinanceCopilotPage: React.FC = () => {
         }
       }
     } catch (err: any) {
-      alert(err?.response?.data?.detail || 'Failed to delete conversation.');
+      alert(err?.response?.data?.detail || 'Failed to delete chat.');
     }
   };
 
@@ -147,11 +141,12 @@ export const FinanceCopilotPage: React.FC = () => {
 
     setInputPrompt('');
     setIsSending(true);
+    setLastFailedPrompt(null);
 
     try {
       let currentUuid = activeConvId;
       if (!currentUuid) {
-        const newConv = await copilotService.createConversation(prompt.slice(0, 30));
+        const newConv = await copilotService.createConversation(prompt.slice(0, 32));
         setConversations([newConv, ...conversations]);
         currentUuid = newConv.conversation_uuid;
         setActiveConvId(currentUuid);
@@ -174,7 +169,7 @@ export const FinanceCopilotPage: React.FC = () => {
               id: 0,
               conversation_uuid: currentUuid!,
               tenant_id: 'default_tenant',
-              title: prompt.slice(0, 30),
+              title: prompt.slice(0, 32),
               is_archived: false,
               message_count: 1,
               created_at: new Date().toISOString(),
@@ -183,288 +178,307 @@ export const FinanceCopilotPage: React.FC = () => {
       );
       scrollToBottom();
 
-      // Submit turn to backend
-      const assistantResp = await copilotService.sendMessage(currentUuid!, prompt);
+      // Submit turn to backend API
+      await copilotService.sendMessage(currentUuid!, prompt);
 
-      // Re-sync conversation detail
+      // Re-sync chronological conversation detail
       const refreshedDetail = await copilotService.getConversation(currentUuid!);
       setActiveConversation(refreshedDetail);
       scrollToBottom();
     } catch (err: any) {
-      const errDetail = err?.response?.data?.detail || err?.message || 'Failed to process Copilot turn.';
-      alert(`Copilot Notice: ${errDetail}`);
+      setLastFailedPrompt(prompt);
+      const errDetail =
+        err?.response?.data?.detail ||
+        err?.message ||
+        'The inference engine is currently unavailable. Please verify local service connectivity.';
+
+      const errorMsg: CopilotMessage = {
+        message_uuid: `err_${Date.now()}`,
+        role: 'assistant',
+        content: `**Notice:** ${errDetail}`,
+        citations: [],
+        evidence: [],
+        created_at: new Date().toISOString(),
+      };
+
+      setActiveConversation((prev) =>
+        prev
+          ? {
+              ...prev,
+              messages: [...prev.messages.filter((m) => !m.message_uuid.startsWith('temp_')), errorMsg],
+            }
+          : null
+      );
+      scrollToBottom();
     } finally {
       setIsSending(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
     }
   };
 
   const scrollToBottom = () => {
     setTimeout(() => {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, 100);
+    }, 50);
   };
 
   return (
-    <div className="flex h-[calc(100vh-5rem)] bg-slate-50 overflow-hidden rounded-xl border border-slate-200 shadow-sm">
-      {/* Sidebar: Conversation History */}
-      <div className="w-72 bg-white border-r border-slate-200 flex flex-col shrink-0">
-        <div className="p-3 border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <Sparkles className="w-4 h-4 text-purple-600" />
-            <span className="text-xs font-bold text-slate-900 tracking-tight">Conversations</span>
+    <div className="flex h-[calc(100vh-6rem)] bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+      {/* 1. Collapsible Conversation History Panel */}
+      {showHistory && (
+        <div className="w-64 bg-slate-50 border-r border-slate-200 flex flex-col shrink-0">
+          <div className="p-3 border-b border-slate-200 flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-800">Chat History</span>
+            <div className="flex items-center space-x-1">
+              <button
+                onClick={handleStartNewChat}
+                className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 rounded"
+                title="New chat"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => setShowHistory(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded"
+                title="Collapse history"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleStartNewChat}
-            leftIcon={<Plus className="w-3.5 h-3.5" />}
-            className="text-xs"
-          >
-            New Chat
-          </Button>
-        </div>
 
-        {/* History List */}
-        <div className="flex-1 overflow-y-auto p-2 space-y-1">
-          {isLoading ? (
-            <div className="py-12 flex flex-col items-center justify-center space-y-2">
-              <LoadingSpinner size="sm" />
-              <span className="text-xs text-slate-400">Loading history...</span>
-            </div>
-          ) : conversations.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400 px-4">
-              No conversations yet. Start a new chat to query documents and investigations.
-            </div>
-          ) : (
-            conversations.map((c) => {
-              const isSelected = c.conversation_uuid === activeConvId;
-              return (
-                <div
-                  key={c.conversation_uuid}
-                  onClick={() => selectConversation(c.conversation_uuid)}
-                  className={`group flex items-center justify-between p-2.5 rounded-lg text-xs cursor-pointer transition-colors ${
-                    isSelected
-                      ? 'bg-purple-50 text-purple-900 font-semibold border border-purple-200'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <div className="flex items-center space-x-2 truncate">
-                    <MessageSquare className="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-purple-600" />
-                    <span className="truncate">{c.title || 'Finance Chat'}</span>
-                  </div>
-                  <button
-                    onClick={(e) => handleDeleteConversation(c.conversation_uuid, e)}
-                    className="opacity-0 group-hover:opacity-100 p-1 hover:text-rose-600 transition-opacity"
-                    title="Delete conversation"
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            {isLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center space-y-2">
+                <LoadingSpinner size="sm" />
+                <span className="text-[11px] text-slate-400">Loading history...</span>
+              </div>
+            ) : conversations.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-400 px-3">
+                No past conversations. Ask a question to begin.
+              </div>
+            ) : (
+              conversations.map((c) => {
+                const isSelected = c.conversation_uuid === activeConvId;
+                return (
+                  <div
+                    key={c.conversation_uuid}
+                    onClick={() => selectConversation(c.conversation_uuid)}
+                    className={`group flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-white text-slate-900 font-semibold border border-slate-200 shadow-2xs'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        {/* Local Privacy Status Footer */}
-        <div className="p-3 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500 space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-slate-700">Inference Status:</span>
-            <span
-              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                health?.is_available
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }`}
-            >
-              <Lock className="w-2.5 h-2.5 mr-1" />
-              {health?.provider || 'LOCAL'}
-            </span>
+                    <div className="flex items-center space-x-2 truncate">
+                      <MessageSquare className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                      <span className="truncate">{c.title || 'Finance Chat'}</span>
+                    </div>
+                    <button
+                      onClick={(e) => handleDeleteConversation(c.conversation_uuid, e)}
+                      className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 transition-opacity"
+                      title="Delete chat"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })
+            )}
           </div>
-          <p className="text-[10px] text-slate-400 leading-tight">
-            Private local inference. Zero public internet egress.
-          </p>
         </div>
-      </div>
+      )}
 
-      {/* Main Chat Area */}
+      {/* 2. Main Conversational Area */}
       <div className="flex-1 flex flex-col bg-white overflow-hidden">
-        {/* Workspace Top Header */}
-        <div className="px-6 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50/50">
-          <div>
-            <div className="flex items-center space-x-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-purple-600">Enterprise AI</span>
-              <span className="text-slate-300">•</span>
-              <h1 className="text-sm font-bold text-slate-900">Finance & Procurement Copilot</h1>
+        {/* Chat Header */}
+        <div className="px-6 py-3.5 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
+          <div className="flex items-center space-x-3">
+            {!showHistory && (
+              <button
+                onClick={() => setShowHistory(true)}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded mr-1"
+                title="Show history panel"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+            <div>
+              <div className="flex items-center space-x-2">
+                <Sparkles className="w-4 h-4 text-brand-600" />
+                <h1 className="text-sm font-bold text-slate-900">Finance Copilot</h1>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Evidence-grounded conversational assistant querying verified company invoices, contracts, purchase orders, and forensic investigations.
+              </p>
             </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Evidence-grounded conversational agent querying invoices, purchase orders, contracts, and forensic investigations.
-            </p>
           </div>
 
-          <div className="flex items-center space-x-3 text-xs">
-            <div className="text-right">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Model Engine:</span>
-              <div className="font-mono text-xs font-semibold text-slate-800">
-                {health?.chat_model || 'deterministic-rule-engine'}
-              </div>
+          <div className="flex items-center space-x-3 shrink-0">
+            <div className="hidden sm:flex items-center space-x-1.5 text-xs px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200 text-slate-600">
+              <Lock className="w-3 h-3 text-slate-400" />
+              <span className="text-[11px] font-medium text-slate-500">Inference:</span>
+              <span className="text-[11px] font-semibold text-slate-700">
+                {health?.provider === 'ollama' ? 'Local Ollama' : 'Private Local'}
+              </span>
             </div>
-            <button
-              onClick={fetchHealth}
-              className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-500"
-              title="Refresh provider status"
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleStartNewChat}
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
+              New Chat
+            </Button>
           </div>
         </div>
 
-        {/* Message Stream */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {/* Messages Stream */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {!activeConversation || activeConversation.messages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center max-w-2xl mx-auto text-center space-y-6 my-auto">
-              <div className="p-4 bg-purple-50 text-purple-600 rounded-2xl border border-purple-100 shadow-sm">
-                <Sparkles className="w-8 h-8" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-bold text-slate-900">How can I assist your finance review today?</h2>
-                <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  Ask questions about flagged invoices, contract compliance rules, vendor risks, or discrepancy root causes.
+            <div className="py-16 max-w-xl mx-auto text-center space-y-6">
+              <div className="space-y-2">
+                <div className="w-10 h-10 rounded-full bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center mx-auto">
+                  <Sparkles className="w-5 h-5 text-brand-600" />
+                </div>
+                <h2 className="text-sm font-bold text-slate-900">How can I assist your financial review?</h2>
+                <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                  Ask questions about line-item purchase order matching, contract obligations, supplier risk assessments, or active investigations.
                 </p>
               </div>
 
-              {/* Clickable Suggested Prompts */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full text-left pt-2">
-                {suggestedPrompts.map((p, idx) => (
+              {/* Suggested Questions Pills */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left pt-2">
+                {suggestedQuestions.map((q, idx) => (
                   <button
                     key={idx}
-                    onClick={() => handleSendMessage(p.label)}
-                    className="p-3 rounded-xl border border-slate-200 hover:border-purple-300 hover:bg-purple-50/50 text-slate-700 text-xs font-medium transition-all flex items-start space-x-2.5 shadow-sm"
+                    onClick={() => handleSendMessage(q)}
+                    className="p-3 rounded-lg border border-slate-200 hover:border-brand-300 hover:bg-slate-50/70 text-xs text-slate-700 text-left transition-colors flex items-center justify-between group"
                   >
-                    <span className="mt-0.5 shrink-0">{p.icon}</span>
-                    <span className="leading-snug">{p.label}</span>
+                    <span>{q}</span>
+                    <Send className="w-3 h-3 text-slate-300 group-hover:text-brand-600 ml-2 shrink-0 transition-colors" />
                   </button>
                 ))}
               </div>
             </div>
           ) : (
-            activeConversation.messages.map((msg, index) => {
-              const isUser = msg.role === 'user';
-              return (
-                <div key={msg.message_uuid || index} className={`flex space-x-3 ${isUser ? 'justify-end' : 'justify-start'}`}>
-                  {!isUser && (
-                    <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                      <Bot className="w-4 h-4" />
-                    </div>
-                  )}
-
-                  <div className={`space-y-3 max-w-3xl ${isUser ? 'items-end' : 'items-start'}`}>
-                    {/* Message Bubble */}
+            <div className="space-y-4 max-w-3xl mx-auto">
+              {activeConversation.messages.map((msg, index) => {
+                const isUser = msg.role === 'user';
+                return (
+                  <div
+                    key={msg.message_uuid || index}
+                    className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+                  >
                     <div
-                      className={`p-4 rounded-2xl text-xs leading-relaxed ${
+                      className={`rounded-xl text-xs leading-relaxed ${
                         isUser
-                          ? 'bg-brand-600 text-white rounded-br-none shadow-sm'
-                          : 'bg-slate-50 text-slate-800 border border-slate-200 rounded-bl-none shadow-sm'
+                          ? 'bg-slate-100 text-slate-900 px-4 py-3 max-w-lg border border-slate-200'
+                          : 'bg-white text-slate-800 p-4 max-w-2xl border border-slate-200 shadow-2xs space-y-3'
                       }`}
                     >
-                      <div className="whitespace-pre-wrap font-normal">{msg.content}</div>
+                      {/* Assistant Header / Agent indicator */}
+                      {!isUser && (
+                        <div className="flex items-center space-x-2 text-[11px] font-semibold text-slate-500 border-b border-slate-100 pb-2">
+                          <Bot className="w-3.5 h-3.5 text-brand-600" />
+                          <span>Finance Copilot</span>
+                          {msg.agent_executions && msg.agent_executions.length > 0 && (
+                            <span className="text-[10px] text-slate-400 font-mono ml-auto">
+                              Invoked: {msg.agent_executions.map((ae) => ae.agent_or_tool).join(', ')}
+                            </span>
+                          )}
+                        </div>
+                      )}
 
-                      {/* Agent Execution Latency pill */}
-                      {!isUser && msg.latency_ms && (
-                        <div className="mt-2 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[10px] text-slate-400">
-                          <span>Latency: {msg.latency_ms.toFixed(0)}ms</span>
-                          <span>Tokens: {msg.tokens_used || 'N/A'}</span>
+                      {/* Content */}
+                      <div className="whitespace-pre-wrap font-normal">
+                        {msg.content}
+                      </div>
+
+                      {/* Citations */}
+                      {!isUser && msg.citations && msg.citations.length > 0 && (
+                        <div className="pt-2 border-t border-slate-100 space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                            Grounding Citations:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {msg.citations.map((c, cIdx) => (
+                              <span
+                                key={cIdx}
+                                className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono bg-slate-50 text-slate-600 border border-slate-200"
+                              >
+                                <FileText className="w-3 h-3 mr-1 text-slate-400" />
+                                {c.filename || c.source_type} {c.page_number ? `(p.${c.page_number})` : ''}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                       )}
                     </div>
+                  </div>
+                );
+              })}
 
-                    {/* Citations Card Section */}
-                    {!isUser && msg.citations && msg.citations.length > 0 && (
-                      <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-sm space-y-2">
-                        <div className="flex items-center space-x-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700">
-                          <FileText className="w-3.5 h-3.5 text-purple-600" />
-                          <span>Source Evidence & Citations ({msg.citations.length})</span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                          {msg.citations.map((c, cIdx) => (
-                            <div
-                              key={cIdx}
-                              className="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-[11px] space-y-1 hover:border-purple-200 transition-colors"
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="font-semibold text-slate-900 truncate">
-                                  {c.filename || c.source_record_id || 'Enterprise Document'}
-                                </span>
-                                <span className="px-1.5 py-0.2 bg-purple-100 text-purple-800 rounded font-bold text-[9px] uppercase">
-                                  {c.source_type}
-                                </span>
-                              </div>
-                              {c.section && (
-                                <div className="text-[10px] text-purple-700 font-medium">Section: {c.section}</div>
-                              )}
-                              {c.excerpt && (
-                                <p className="text-[10px] text-slate-500 italic line-clamp-2">"{c.excerpt}"</p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+              {/* Retry banner on error */}
+              {lastFailedPrompt && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs flex items-center justify-between text-amber-900">
+                  <div className="flex items-center space-x-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Failed to complete last query. Would you like to retry?</span>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSendMessage(lastFailedPrompt)}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              )}
 
-                    {/* Specialist Agent Findings Evidence */}
-                    {!isUser && msg.evidence && msg.evidence.length > 0 && (
-                      <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200 text-xs space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-amber-900 text-[11px] uppercase tracking-wider flex items-center space-x-1.5">
-                            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-                            <span>Corroborated Specialist Findings</span>
-                          </span>
-                          <span className="text-[10px] text-amber-700 font-semibold">{msg.evidence.length} items</span>
-                        </div>
-                        <div className="space-y-1.5">
-                          {msg.evidence.map((ev, eIdx) => (
-                            <div key={eIdx} className="p-2 bg-white rounded border border-amber-200/80 text-[11px]">
-                              <div className="font-semibold text-slate-900">{ev.finding}</div>
-                              <div className="flex items-center space-x-2 text-[10px] text-slate-500 mt-0.5">
-                                <span>Agent: <strong className="text-slate-700">{ev.agent}</strong></span>
-                                {ev.financial_impact && (
-                                  <>
-                                    <span>•</span>
-                                    <span className="text-rose-600 font-mono font-bold">
-                                      Exposure: ${ev.financial_impact.toLocaleString()}
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+              {isSending && (
+                <div className="flex justify-start">
+                  <div className="p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-500 flex items-center space-x-2 shadow-2xs">
+                    <LoadingSpinner size="sm" />
+                    <span>Evaluating documents and executing tools...</span>
                   </div>
                 </div>
-              );
-            })
+              )}
+
+              <div ref={messagesEndRef} />
+            </div>
           )}
-          <div ref={messagesEndRef} />
         </div>
 
-        {/* Input Bar */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50/50">
+        {/* Prominent Message Input Area */}
+        <div className="p-4 border-t border-slate-200 bg-white shrink-0">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSendMessage();
             }}
-            className="flex items-center space-x-2"
+            className="max-w-3xl mx-auto flex items-end gap-2"
           >
-            <input
-              type="text"
-              placeholder="Ask a question about an invoice, contract terms, or supplier risk..."
-              value={inputPrompt}
-              onChange={(e) => setInputPrompt(e.target.value)}
-              disabled={isSending}
-              className="flex-1 px-4 py-2.5 text-xs bg-white border border-slate-300 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent disabled:bg-slate-100"
-            />
+            <div className="relative flex-1">
+              <textarea
+                ref={inputRef}
+                rows={1}
+                value={inputPrompt}
+                onChange={(e) => setInputPrompt(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Ask about invoices, purchase orders, contracts, or suppliers (Press Enter)..."
+                disabled={isSending}
+                className="w-full px-4 py-2.5 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 resize-none max-h-32"
+              />
+            </div>
+
             <Button
               type="submit"
               variant="primary"
@@ -472,15 +486,14 @@ export const FinanceCopilotPage: React.FC = () => {
               disabled={!inputPrompt.trim() || isSending}
               isLoading={isSending}
               leftIcon={<Send className="w-3.5 h-3.5" />}
-              className="bg-purple-600 hover:bg-purple-700 text-white shrink-0 py-2.5 px-4 rounded-xl"
+              className="mb-0.5"
             >
-              Ask Copilot
+              Send
             </Button>
           </form>
-          <div className="mt-2 text-center text-[10px] text-slate-400 flex items-center justify-center space-x-1">
-            <Lock className="w-2.5 h-2.5" />
-            <span>Private internal inference. Confirmed records only. Never hallucinated.</span>
-          </div>
+          <p className="text-[10px] text-center text-slate-400 mt-2">
+            Responses are generated from private company documents using local inference. Zero public internet egress.
+          </p>
         </div>
       </div>
     </div>

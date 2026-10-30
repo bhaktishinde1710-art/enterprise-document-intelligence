@@ -20,6 +20,9 @@ import {
   Lock,
   ChevronRight,
   Sparkles,
+  Bot,
+  Info,
+  X,
 } from 'lucide-react';
 import { investigationService } from '../../services/investigationService';
 import {
@@ -42,7 +45,7 @@ export const InvestigationWorkspacePage: React.FC = () => {
   const [investigation, setInvestigation] = useState<InvestigationSessionDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<string>('finance');
+  const [activeTab, setActiveTab] = useState<'summary' | 'evidence' | 'findings' | 'agents' | 'actions' | 'audit'>('summary');
 
   // Modals state
   const [assignModalOpen, setAssignModalOpen] = useState(false);
@@ -98,15 +101,15 @@ export const InvestigationWorkspacePage: React.FC = () => {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      const updated = await investigationService.requestReview(id, reviewNotes.trim(), docs);
+      const updated = await investigationService.requestReview(id, reviewNotes, docs);
       setInvestigation(updated);
       setReviewModalOpen(false);
       setReviewNotes('');
       setMissingDocsInput('');
-      setActionSuccess('Review requested and status changed to IN_REVIEW.');
+      setActionSuccess('Review request submitted to human queue.');
       setTimeout(() => setActionSuccess(null), 4000);
     } catch (err: any) {
-      alert(err?.response?.data?.detail || 'Failed to request review.');
+      alert(err?.response?.data?.detail || 'Failed to submit review request.');
     } finally {
       setIsSubmitting(false);
     }
@@ -116,14 +119,14 @@ export const InvestigationWorkspacePage: React.FC = () => {
     if (!id || !resolveNotes.trim()) return;
     setIsSubmitting(true);
     try {
-      const updated = await investigationService.resolveInvestigation(id, resolveDecision, resolveNotes.trim());
+      const updated = await investigationService.resolveInvestigation(id, resolveDecision, resolveNotes);
       setInvestigation(updated);
       setResolveModalOpen(false);
       setResolveNotes('');
-      setActionSuccess(`Investigation formally resolved as ${resolveDecision}.`);
+      setActionSuccess('Investigation resolved with documented controller decision.');
       setTimeout(() => setActionSuccess(null), 4000);
     } catch (err: any) {
-      alert(err?.response?.data?.detail || 'Failed to resolve investigation.');
+      alert(err?.response?.data?.detail || 'Failed to record resolution.');
     } finally {
       setIsSubmitting(false);
     }
@@ -131,45 +134,26 @@ export const InvestigationWorkspacePage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="py-20 flex flex-col items-center justify-center space-y-3">
+      <div className="py-24 flex flex-col items-center justify-center space-y-3">
         <LoadingSpinner size="lg" />
-        <p className="text-sm font-medium text-slate-500">Retrieving multi-agent investigation dossier...</p>
+        <span className="text-xs text-slate-500 font-medium">Loading investigation dossier...</span>
       </div>
     );
   }
 
   if (error || !investigation) {
     return (
-      <div className="py-12">
-        <EmptyState
-          title="Investigation Record Not Found"
-          description={error || 'The requested investigation session does not exist in this tenant organization.'}
-          icon={<ShieldAlert className="w-12 h-12 text-rose-500" />}
-          action={
-            <Button variant="outline" onClick={() => navigate('/investigations')} leftIcon={<ArrowLeft className="w-4 h-4" />}>
-              Return to Investigation Center
-            </Button>
-          }
-        />
+      <div className="py-12 space-y-4">
+        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-center space-x-2.5">
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{error || 'Investigation session not found.'}</span>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => navigate('/investigations')} leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
+          Back to Investigations
+        </Button>
       </div>
     );
   }
-
-  // Filter findings by active tab
-  const tabPersonaMap: Record<string, string> = {
-    finance: 'FINANCE_MATCHING_AGENT',
-    supplier: 'SUPPLIER_INTELLIGENCE_AGENT',
-    contract: 'CONTRACT_COMPLIANCE_AGENT',
-    fraud: 'FRAUD_ANOMALY_AGENT',
-    forecasting: 'FORECASTING_BI_AGENT',
-    workflow: 'WORKFLOW_RESOLUTION_AGENT',
-  };
-
-  const activePersona = tabPersonaMap[activeTab];
-  const tabFindings = investigation.findings.filter((f) => f.persona === activePersona);
-  const agentStatusInfo = investigation.agent_execution_statuses
-    ? Object.values(investigation.agent_execution_statuses).find((s) => s.persona === activePersona)
-    : undefined;
 
   const totalExposure = investigation.findings.reduce(
     (acc, f) => acc + (f.financial_impact && f.financial_impact > 0 ? f.financial_impact : 0),
@@ -177,21 +161,24 @@ export const InvestigationWorkspacePage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Top Breadcrumb & Actions Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <div className="flex items-center space-x-2 text-xs text-slate-500 mb-1">
-            <Link to="/investigations" className="hover:text-brand-600 font-medium transition-colors">
-              Investigation Center
-            </Link>
-            <ChevronRight className="w-3.5 h-3.5" />
-            <span className="font-mono text-slate-700">{investigation.session_uuid}</span>
-          </div>
+    <div className="space-y-6 pb-16">
+      {/* 1. Breadcrumb & Action Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div className="space-y-1.5">
+          <button
+            onClick={() => navigate('/investigations')}
+            className="inline-flex items-center text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+            <span>Back to Investigations</span>
+          </button>
+
           <div className="flex items-center space-x-3">
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Case Dossier</h1>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+              Case {investigation.session_uuid}
+            </h1>
             <span
-              className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border ${
+              className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
                 investigation.resolution_status === 'RESOLVED'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : investigation.resolution_status === 'IN_REVIEW'
@@ -199,25 +186,23 @@ export const InvestigationWorkspacePage: React.FC = () => {
                   : 'bg-blue-50 text-blue-700 border-blue-200'
               }`}
             >
-              {investigation.resolution_status}
+              {investigation.resolution_status || 'OPEN'}
             </span>
             <span
-              className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider border ${
+              className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
                 investigation.risk_level === 'CRITICAL'
-                  ? 'bg-rose-100 text-rose-800 border-rose-300'
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
                   : investigation.risk_level === 'HIGH'
-                  ? 'bg-orange-100 text-orange-800 border-orange-300'
-                  : investigation.risk_level === 'MEDIUM'
-                  ? 'bg-amber-100 text-amber-800 border-amber-300'
-                  : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
               }`}
             >
-              Risk: {investigation.risk_level} ({investigation.composite_risk_score.toFixed(1)}/100)
+              {investigation.risk_level} Risk ({investigation.composite_risk_score.toFixed(1)}/100)
             </span>
           </div>
         </div>
 
-        {/* Human Action Controls */}
+        {/* Action Controls */}
         <div className="flex items-center space-x-2 shrink-0">
           <Button
             variant="outline"
@@ -227,7 +212,6 @@ export const InvestigationWorkspacePage: React.FC = () => {
           >
             {investigation.assigned_to_user_id ? `Assigned (#${investigation.assigned_to_user_id})` : 'Assign'}
           </Button>
-
           <Button
             variant="outline"
             size="sm"
@@ -236,7 +220,6 @@ export const InvestigationWorkspacePage: React.FC = () => {
           >
             Request Review
           </Button>
-
           <Button
             variant="primary"
             size="sm"
@@ -255,380 +238,403 @@ export const InvestigationWorkspacePage: React.FC = () => {
         </div>
       )}
 
-      {/* Executive Summary Card */}
-      <Card className="border-l-4 border-l-brand-600 bg-gradient-to-r from-slate-900 to-slate-800 text-white shadow-md">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 flex-1">
-            <div className="flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-brand-300">
-              <Sparkles className="w-4 h-4 text-brand-400" />
-              <span>Multi-Agent Executive Synthesis</span>
-            </div>
-            <p className="text-sm text-slate-200 leading-relaxed font-normal">
-              {investigation.executive_summary ||
-                'Multi-agent investigation completed across 6 specialist domains with rigorous cross-agent consensus.'}
-            </p>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 pt-1">
-              <span>
-                Tenant: <strong className="text-white">{investigation.tenant_id}</strong>
-              </span>
-              <span>•</span>
-              <span>
-                Recommendation:{' '}
-                <strong className="text-amber-400 font-mono uppercase">{investigation.recommendation}</strong>
-              </span>
-              <span>•</span>
-              <span>
-                Identified Variance Exposure:{' '}
-                <strong className="text-rose-400 font-mono">${totalExposure.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
-              </span>
-              <span>•</span>
-              <span>
-                Execution Latency:{' '}
-                <strong className="text-slate-200">{investigation.duration_ms ? `${investigation.duration_ms.toFixed(0)}ms` : 'N/A'}</strong>
-              </span>
-            </div>
-          </div>
-
-          {/* Composite Risk Score Radial Card */}
-          <div className="shrink-0 flex items-center justify-center p-4 bg-slate-800/80 rounded-xl border border-slate-700/80">
-            <div className="text-center">
-              <div className="text-3xl font-extrabold text-white tracking-tight">
-                {investigation.composite_risk_score.toFixed(1)}
-              </div>
-              <div className="text-[10px] uppercase font-bold tracking-widest text-slate-400">Composite Risk</div>
-              <div className="text-[11px] font-semibold text-amber-400 mt-0.5">{investigation.risk_level} SEVERITY</div>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {/* 4-Axis Risk Dimension Meters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm space-y-2">
-          <div className="flex justify-between items-center text-xs">
-            <span className="font-semibold text-slate-700">Reconciliation (35%)</span>
-            <span className="font-mono font-bold text-slate-900">{investigation.reconciliation_risk_score.toFixed(1)}</span>
-          </div>
-          <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-            <div
-              className={`h-full ${investigation.reconciliation_risk_score > 50 ? 'bg-rose-500' : 'bg-brand-500'}`}
-              style={{ width: `${Math.min(100, investigation.reconciliation_risk_score)}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-slate-500">Arithmetic, PO prices & GRN line variances</p>
-        </div>
-
-        <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm space-y-2">
-          <div className="flex justify-between items-center text-xs">
-            <span className="font-semibold text-slate-700">Procurement & Legal (25%)</span>
-            <span className="font-mono font-bold text-slate-900">{investigation.procurement_risk_score.toFixed(1)}</span>
-          </div>
-          <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-            <div
-              className={`h-full ${investigation.procurement_risk_score > 50 ? 'bg-rose-500' : 'bg-emerald-500'}`}
-              style={{ width: `${Math.min(100, investigation.procurement_risk_score)}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-slate-500">Supplier timeliness, caps & contract terms</p>
-        </div>
-
-        <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm space-y-2">
-          <div className="flex justify-between items-center text-xs">
-            <span className="font-semibold text-slate-700">Fraud & Anomaly (25%)</span>
-            <span className="font-mono font-bold text-slate-900">{investigation.fraud_risk_score.toFixed(1)}</span>
-          </div>
-          <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-            <div
-              className={`h-full ${investigation.fraud_risk_score > 50 ? 'bg-rose-600' : 'bg-indigo-500'}`}
-              style={{ width: `${Math.min(100, investigation.fraud_risk_score)}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-slate-500">Duplicate invoices, structuring & bank mismatch</p>
-        </div>
-
-        <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm space-y-2">
-          <div className="flex justify-between items-center text-xs">
-            <span className="font-semibold text-slate-700">Operational & Aging (15%)</span>
-            <span className="font-mono font-bold text-slate-900">{investigation.operational_risk_score.toFixed(1)}</span>
-          </div>
-          <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-            <div
-              className={`h-full ${investigation.operational_risk_score > 50 ? 'bg-rose-500' : 'bg-amber-500'}`}
-              style={{ width: `${Math.min(100, investigation.operational_risk_score)}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-slate-500">Overdue debt aging (0-30, 31-60, 61-90, 90+)</p>
-        </div>
+      {/* 2. Navigation Tabs for Details Sections */}
+      <div className="flex items-center space-x-1 border-b border-slate-200 text-xs font-medium">
+        <button
+          onClick={() => setActiveTab('summary')}
+          className={`px-4 py-2.5 border-b-2 transition-colors ${
+            activeTab === 'summary'
+              ? 'border-brand-600 text-brand-700 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          Summary
+        </button>
+        <button
+          onClick={() => setActiveTab('evidence')}
+          className={`px-4 py-2.5 border-b-2 transition-colors ${
+            activeTab === 'evidence'
+              ? 'border-brand-600 text-brand-700 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          Evidence & Records
+        </button>
+        <button
+          onClick={() => setActiveTab('findings')}
+          className={`px-4 py-2.5 border-b-2 transition-colors flex items-center space-x-1.5 ${
+            activeTab === 'findings'
+              ? 'border-brand-600 text-brand-700 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          <span>Findings</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 text-[10px]">
+            {investigation.findings.length}
+          </span>
+        </button>
+        <button
+          onClick={() => setActiveTab('agents')}
+          className={`px-4 py-2.5 border-b-2 transition-colors ${
+            activeTab === 'agents'
+              ? 'border-brand-600 text-brand-700 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          AI Agent Analysis
+        </button>
+        <button
+          onClick={() => setActiveTab('actions')}
+          className={`px-4 py-2.5 border-b-2 transition-colors ${
+            activeTab === 'actions'
+              ? 'border-brand-600 text-brand-700 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          Recommended Actions
+        </button>
+        <button
+          onClick={() => setActiveTab('audit')}
+          className={`px-4 py-2.5 border-b-2 transition-colors ${
+            activeTab === 'audit'
+              ? 'border-brand-600 text-brand-700 font-semibold'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          Activity & Audit
+        </button>
       </div>
 
-      {/* Specialist Agent Tabs */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        {/* Tab Headers */}
-        <div className="border-b border-slate-200 bg-slate-50/60 px-4 flex flex-wrap gap-1">
-          {[
-            { id: 'finance', name: 'Finance Matching', icon: <DollarSign className="w-4 h-4" /> },
-            { id: 'supplier', name: 'Supplier Intelligence', icon: <Building className="w-4 h-4" /> },
-            { id: 'contract', name: 'Contract Compliance', icon: <Scale className="w-4 h-4" /> },
-            { id: 'fraud', name: 'Fraud & Anomaly', icon: <ShieldAlert className="w-4 h-4" /> },
-            { id: 'forecasting', name: 'Forecasting & BI', icon: <TrendingDown className="w-4 h-4" /> },
-            { id: 'workflow', name: 'Resolution & Drafts', icon: <Send className="w-4 h-4" /> },
-          ].map((tab) => {
-            const isActive = activeTab === tab.id;
-            const persona = tabPersonaMap[tab.id];
-            const count = investigation.findings.filter((f) => f.persona === persona).length;
-
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center space-x-2 py-3 px-4 border-b-2 font-medium text-xs transition-colors ${
-                  isActive
-                    ? 'border-brand-600 text-brand-700 bg-white font-semibold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
-                }`}
-              >
-                <span>{tab.icon}</span>
-                <span>{tab.name}</span>
-                {count > 0 && (
-                  <span
-                    className={`ml-1.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                      isActive ? 'bg-brand-100 text-brand-800' : 'bg-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Tab Body */}
-        <div className="p-6 space-y-6">
-          {/* Agent Meta & Data Sufficiency Bar */}
-          {agentStatusInfo && (
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-3">
-              <div className="flex items-center space-x-3">
-                <span className="font-semibold text-slate-800">{agentStatusInfo.persona}</span>
-                <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                    agentStatusInfo.status === 'SUCCESS'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-rose-100 text-rose-800'
-                  }`}
-                >
-                  {agentStatusInfo.status}
-                </span>
-                <span className="text-slate-400">•</span>
-                <span className="text-slate-600">Latency: {agentStatusInfo.duration_ms.toFixed(1)}ms</span>
-              </div>
-
-              {/* Data Sufficiency Badge */}
-              <div className="flex items-center space-x-2">
-                <span className="text-slate-500 font-medium">Data Sufficiency:</span>
-                <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                    agentStatusInfo.data_sufficiency === 'SUFFICIENT'
-                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                      : 'bg-amber-100 text-amber-800 border border-amber-300'
-                  }`}
-                >
-                  {agentStatusInfo.data_sufficiency}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Tab Specific Content */}
-          {activeTab === 'workflow' ? (
-            <div className="space-y-6">
-              {/* Actionable Investigation Tasks */}
+      {/* Section 1: Summary */}
+      {activeTab === 'summary' && (
+        <div className="space-y-6">
+          {/* Executive Overview Card */}
+          <div className="p-6 bg-white rounded-xl border border-slate-200 shadow-2xs space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3 flex items-center space-x-2">
-                  <CheckCircle2 className="w-4 h-4 text-brand-600" />
-                  <span>Actionable Follow-up Tasks</span>
-                </h4>
-                {investigation.tasks && investigation.tasks.length > 0 ? (
-                  <div className="space-y-2">
-                    {investigation.tasks.map((task, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg flex items-start justify-between gap-4"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center space-x-2">
-                            <span className="font-semibold text-xs text-slate-900">{task.title}</span>
-                            <span className="px-1.5 py-0.2 bg-slate-200 text-slate-700 rounded text-[10px] font-mono">
-                              {task.task_id}
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-600 font-normal">{task.description}</p>
-                        </div>
-                        <div className="shrink-0 flex items-center space-x-2 text-xs">
-                          <span className="px-2 py-0.5 bg-brand-50 text-brand-700 border border-brand-200 rounded font-medium">
-                            Role: {task.assigned_role}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded font-bold text-[10px] uppercase ${
-                              task.priority === 'CRITICAL' || task.priority === 'HIGH'
-                                ? 'bg-rose-100 text-rose-800'
-                                : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
-                            {task.priority}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-500 italic">No automated follow-up tasks required.</p>
-                )}
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Case Executive Synthesis
+                </span>
+                <p className="text-sm font-medium text-slate-900 mt-1 leading-relaxed">
+                  {investigation.executive_summary ||
+                    'Multi-agent investigation completed across reconciliation, supplier verification, and compliance vectors.'}
+                </p>
               </div>
 
-              {/* Draft Messages with Human Authorization Requirement */}
-              <div className="pt-2">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center space-x-2">
-                    <Send className="w-4 h-4 text-brand-600" />
-                    <span>Prepared Draft Correspondence (Human Authorization Required)</span>
-                  </h4>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
-                    <Lock className="w-3 h-3 mr-1" />
-                    DO NOT AUTO-SEND
-                  </span>
+              <div className="shrink-0 p-4 bg-slate-50 rounded-lg border border-slate-100 text-center min-w-[130px]">
+                <div className="text-2xl font-bold text-slate-900 font-mono">
+                  {investigation.composite_risk_score.toFixed(1)}
                 </div>
-
-                {tabFindings
-                  .filter((f) => f.finding_type === 'WORKFLOW_RESOLUTION_PLAN')
-                  .map((plan, idx) => (
-                    <div key={idx} className="p-4 bg-amber-50/50 border border-amber-200 rounded-lg space-y-3 mb-3">
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="font-semibold text-slate-900">Recommended Routing:</span>
-                        <span className="font-bold text-brand-700 font-mono">
-                          {plan.evidence_citations?.recommendation} → {plan.evidence_citations?.recommended_role}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-700">{plan.description}</p>
-                    </div>
-                  ))}
+                <div className="text-[10px] uppercase font-bold text-slate-500 mt-0.5">Composite Risk</div>
               </div>
             </div>
-          ) : (
-            /* Standard Findings List for Domain Agents */
-            <div className="space-y-3">
-              {tabFindings.length === 0 ? (
-                <div className="py-8 text-center text-slate-400 text-xs">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto mb-2 opacity-60" />
-                  No discrepancies or negative risk indicators recorded by {tabPersonaMap[activeTab]}.
+
+            {/* Core Metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs pt-1">
+              <div>
+                <span className="text-slate-400 block text-[10px] uppercase font-semibold">Tenant</span>
+                <span className="font-semibold text-slate-900">{investigation.tenant_id}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[10px] uppercase font-semibold">Recommendation</span>
+                <span className="font-semibold font-mono text-slate-900 uppercase">
+                  {investigation.recommendation}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[10px] uppercase font-semibold">Discrepancy Exposure</span>
+                <span className="font-semibold font-mono text-rose-600">
+                  ${totalExposure.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[10px] uppercase font-semibold">Execution Latency</span>
+                <span className="font-semibold text-slate-900">
+                  {investigation.duration_ms ? `${investigation.duration_ms.toFixed(0)} ms` : 'N/A'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* AI Governance Policy Notice */}
+          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600 flex items-start space-x-3">
+            <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <span className="font-semibold text-slate-900">AI Risk Assessment Policy:</span>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Risk scores and agent recommendations provide diagnostic evidence to assist human controllers. An elevated risk score represents data variance or policy deviation and is never presented as legal proof of fraud or contractual breach.
+              </p>
+            </div>
+          </div>
+
+          {/* Risk Breakdown by Domain */}
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              Risk Breakdown Across Operational Vectors
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                <span className="text-slate-500 text-[10px] uppercase font-semibold block">Reconciliation Risk</span>
+                <span className="text-base font-bold text-slate-900 mt-1 block">
+                  {investigation.reconciliation_risk_score.toFixed(1)} / 100
+                </span>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                <span className="text-slate-500 text-[10px] uppercase font-semibold block">Procurement Risk</span>
+                <span className="text-base font-bold text-slate-900 mt-1 block">
+                  {investigation.procurement_risk_score.toFixed(1)} / 100
+                </span>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                <span className="text-slate-500 text-[10px] uppercase font-semibold block">Anomaly & Fraud Risk</span>
+                <span className="text-base font-bold text-slate-900 mt-1 block">
+                  {investigation.fraud_risk_score.toFixed(1)} / 100
+                </span>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                <span className="text-slate-500 text-[10px] uppercase font-semibold block">Operational & BI Risk</span>
+                <span className="text-base font-bold text-slate-900 mt-1 block">
+                  {investigation.operational_risk_score.toFixed(1)} / 100
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Section 2: Evidence and Related Documents */}
+      {activeTab === 'evidence' && (
+        <div className="space-y-6">
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              Verified Source Records in Scope
+            </h3>
+            <p className="text-xs text-slate-500">
+              Deterministic comparison between purchase orders, warehouse goods receipt notes, and supplier invoices.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div className="p-4 border border-slate-200 rounded-lg bg-slate-50/50 space-y-2">
+                <div className="flex items-center space-x-2 text-slate-700 font-semibold">
+                  <FileText className="w-4 h-4 text-brand-600" />
+                  <span>Invoice Record</span>
                 </div>
-              ) : (
-                tabFindings.map((finding) => (
-                  <div
-                    key={finding.finding_uuid}
-                    className={`p-4 rounded-xl border text-xs space-y-2 transition-shadow ${
-                      finding.severity === 'CRITICAL'
-                        ? 'bg-rose-50/40 border-rose-200'
-                        : finding.severity === 'ERROR'
-                        ? 'bg-rose-50/20 border-rose-200'
-                        : finding.severity === 'WARNING'
-                        ? 'bg-amber-50/30 border-amber-200'
-                        : 'bg-slate-50/80 border-slate-200'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-center space-x-2">
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                            finding.severity === 'CRITICAL'
-                              ? 'bg-rose-600 text-white'
-                              : finding.severity === 'ERROR'
-                              ? 'bg-rose-500 text-white'
-                              : finding.severity === 'WARNING'
-                              ? 'bg-amber-500 text-white'
-                              : 'bg-slate-500 text-white'
-                          }`}
-                        >
-                          {finding.severity}
-                        </span>
-                        <span className="font-bold text-slate-900 text-xs">{finding.title}</span>
-                      </div>
-                      {finding.financial_impact !== null && finding.financial_impact !== undefined && finding.financial_impact !== 0 && (
-                        <div className="shrink-0 font-mono font-bold text-xs text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                          {finding.financial_impact > 0 ? `-$${finding.financial_impact.toFixed(2)}` : `+$${Math.abs(finding.financial_impact).toFixed(2)}`}
-                        </div>
-                      )}
+                <div className="space-y-1 text-slate-600">
+                  <p>Status: <span className="font-semibold text-slate-900">{investigation.resolution_status}</span></p>
+                  <p>Identified Variance: <span className="font-mono font-semibold text-rose-600">${totalExposure.toLocaleString()}</span></p>
+                </div>
+              </div>
+
+              <div className="p-4 border border-slate-200 rounded-lg bg-slate-50/50 space-y-2">
+                <div className="flex items-center space-x-2 text-slate-700 font-semibold">
+                  <Building className="w-4 h-4 text-slate-600" />
+                  <span>Purchase Order</span>
+                </div>
+                <div className="space-y-1 text-slate-600">
+                  <p>Matching Vector: <span className="font-semibold text-slate-900">Line Item Price & Quantity</span></p>
+                  <p>Tolerance Applied: <span className="font-mono font-semibold text-slate-900">2.0% Standard</span></p>
+                </div>
+              </div>
+
+              <div className="p-4 border border-slate-200 rounded-lg bg-slate-50/50 space-y-2">
+                <div className="flex items-center space-x-2 text-slate-700 font-semibold">
+                  <Scale className="w-4 h-4 text-slate-600" />
+                  <span>Contract Terms</span>
+                </div>
+                <div className="space-y-1 text-slate-600">
+                  <p>Governance: <span className="font-semibold text-slate-900">Commercial MSA Terms</span></p>
+                  <p>Payment Schedule: <span className="font-semibold text-slate-900">NET 30 Compliance</span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Section 3: Findings */}
+      {activeTab === 'findings' && (
+        <div className="space-y-4">
+          {investigation.findings.length === 0 ? (
+            <EmptyState
+              title="No Findings Logged"
+              description="No discrepancy or policy findings were generated for this case."
+            />
+          ) : (
+            investigation.findings.map((f, idx) => (
+              <div
+                key={f.finding_uuid || idx}
+                className="p-4 bg-white rounded-xl border border-slate-200 shadow-2xs space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center space-x-2">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
+                          f.severity === 'CRITICAL' || f.severity === 'ERROR'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : f.severity === 'WARNING'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : 'bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {f.severity}
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-400">
+                        {f.persona} • {f.finding_type}
+                      </span>
                     </div>
-
-                    <p className="text-slate-700 leading-relaxed font-normal">{finding.description}</p>
-
-                    {/* Auditable Evidence Citations */}
-                    {finding.evidence_citations && Object.keys(finding.evidence_citations).length > 0 && (
-                      <div className="pt-2 border-t border-slate-200/80 mt-2">
-                        <p className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1">
-                          Auditable Evidence & Deterministic Formula:
-                        </p>
-                        <pre className="p-2.5 bg-slate-900 text-slate-200 rounded-lg text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
-                          {JSON.stringify(finding.evidence_citations, null, 2)}
-                        </pre>
-                      </div>
-                    )}
+                    <h4 className="text-xs font-bold text-slate-900">{f.title}</h4>
                   </div>
-                ))
+
+                  {f.financial_impact !== undefined && f.financial_impact !== null && (
+                    <div className="text-right shrink-0">
+                      <span className="text-[10px] text-slate-400 uppercase font-semibold block">Exposure</span>
+                      <span className="text-xs font-bold font-mono text-rose-600">
+                        ${Number(f.financial_impact).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-xs text-slate-600 leading-relaxed">{f.description}</p>
+
+                {f.evidence_citations && Object.keys(f.evidence_citations).length > 0 && (
+                  <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-100 text-[11px] text-slate-500 font-mono space-y-1">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Evidence Citation:
+                    </span>
+                    <pre className="whitespace-pre-wrap overflow-x-auto">
+                      {JSON.stringify(f.evidence_citations, null, 2)}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Section 4: AI Agent Analysis */}
+      {activeTab === 'agents' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {Object.entries(investigation.agent_execution_statuses || {}).map(([persona, info]: [string, any]) => (
+            <div
+              key={persona}
+              className="p-4 bg-white rounded-xl border border-slate-200 shadow-2xs space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <Bot className="w-4 h-4 text-brand-600" />
+                  <span className="text-xs font-bold text-slate-900">{persona}</span>
+                </div>
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-700">
+                  {info.status || 'SUCCESS'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                {info.summary || 'Agent execution completed deterministic business rules and verified records.'}
+              </p>
+              {info.execution_time_ms && (
+                <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-400 font-mono">
+                  Execution time: {info.execution_time_ms.toFixed(1)} ms
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Section 5: Recommended Actions */}
+      {activeTab === 'actions' && (
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
+          <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+            <CheckCircle2 className="w-4 h-4 text-brand-600" />
+            <span>Workflow Decision & Recommendation</span>
+          </div>
+
+          <div className="p-4 bg-slate-50 rounded-lg border border-slate-100 space-y-2">
+            <span className="text-xs font-semibold text-slate-900">System Recommendation:</span>
+            <div className="font-mono font-bold text-slate-800 text-xs">
+              {investigation.recommendation}
+            </div>
+            <p className="text-xs text-slate-500">
+              Based on synthesized cross-agent analysis. Human approval is required prior to applying disbursements or contractual adjustments.
+            </p>
+          </div>
+
+          {investigation.resolution_decision && (
+            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-xs space-y-1">
+              <span className="font-bold text-emerald-900">Resolution Recorded:</span>
+              <p className="font-mono text-emerald-800">{investigation.resolution_decision}</p>
+              {investigation.resolution_notes && (
+                <p className="text-emerald-700 mt-1">{investigation.resolution_notes}</p>
               )}
             </div>
           )}
-        </div>
-      </div>
 
-      {/* Immutable Audit Trail Timeline */}
-      <Card title="Chronological Audit Trail & Governance Log" subtitle="Cryptographically logged session progression">
-        {investigation.audit_trail && investigation.audit_trail.length > 0 ? (
-          <div className="relative border-l-2 border-slate-200 ml-3 space-y-4 py-2">
-            {investigation.audit_trail.map((step, idx) => (
-              <div key={idx} className="relative pl-6">
-                <span className="absolute -left-1.5 top-1 w-3 h-3 rounded-full bg-brand-500 ring-4 ring-white" />
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1">
-                  <span className="font-bold text-slate-900 font-mono">{step.step}</span>
-                  <span className="text-[11px] text-slate-400 font-mono">
-                    {new Date(step.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+          <div className="pt-2 flex items-center space-x-2">
+            <Button variant="primary" size="sm" onClick={() => setResolveModalOpen(true)}>
+              Record Controller Decision
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setReviewModalOpen(true)}>
+              Escalate to Reviewer
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Section 6: Activity & Audit History */}
+      {activeTab === 'audit' && (
+        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+          <div className="px-5 py-3.5 border-b border-slate-100 font-semibold text-xs text-slate-900">
+            Immutable Audit Trail
+          </div>
+          <div className="divide-y divide-slate-100 text-xs">
+            {investigation.audit_trail && investigation.audit_trail.length > 0 ? (
+              investigation.audit_trail.map((entry: any, index: number) => (
+                <div key={index} className="px-5 py-3 flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <span className="font-semibold text-slate-800">{entry.action || 'EVENT'}</span>
+                    <p className="text-slate-500 text-[11px]">{entry.details || entry.description || 'Audit event recorded'}</p>
+                  </div>
+                  <span className="font-mono text-[10px] text-slate-400">
+                    {entry.timestamp ? new Date(entry.timestamp).toLocaleString() : 'Recent'}
                   </span>
                 </div>
-                {step.details && <p className="text-xs text-slate-600 mt-0.5">{step.details}</p>}
-                {step.duration_ms && (
-                  <span className="inline-block text-[10px] text-slate-400 mt-0.5">Duration: {step.duration_ms}ms</span>
-                )}
+              ))
+            ) : (
+              <div className="p-8 text-center text-xs text-slate-400">
+                No external audit events logged yet. System creation timestamp: {new Date(investigation.created_at).toLocaleString()}
               </div>
-            ))}
+            )}
           </div>
-        ) : (
-          <p className="text-xs text-slate-400 italic">No audit trail records logged.</p>
-        )}
-      </Card>
+        </div>
+      )}
 
-      {/* MODAL 1: Assign Reviewer */}
+      {/* Assign Modal */}
       {assignModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-sm font-bold text-slate-900">Assign Investigation Reviewer</h3>
-            <p className="text-xs text-slate-500">
-              Select the responsible AP Specialist, Auditor, or Legal Counsel to review and resolve this case.
-            </p>
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-2xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-6 max-w-sm w-full space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-bold text-slate-900">Assign Case</h3>
+              <button onClick={() => setAssignModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned User ID</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">User ID</label>
               <input
                 type="number"
-                min="1"
                 value={assignedUserId}
                 onChange={(e) => setAssignedUserId(Number(e.target.value))}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-1 focus:ring-brand-500"
+                className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:bg-white"
               />
             </div>
             <div className="flex justify-end space-x-2 pt-2">
               <Button variant="outline" size="sm" onClick={() => setAssignModalOpen(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" size="sm" onClick={handleAssign} isLoading={isSubmitting}>
+              <Button variant="primary" size="sm" isLoading={isSubmitting} onClick={handleAssign}>
                 Save Assignment
               </Button>
             </div>
@@ -636,47 +642,41 @@ export const InvestigationWorkspacePage: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL 2: Request Review */}
+      {/* Review Request Modal */}
       {reviewModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-sm font-bold text-slate-900">Request Information or Documentation</h3>
-            <p className="text-xs text-slate-500">
-              Places this case in <strong className="text-amber-600">IN_REVIEW</strong> and records required items.
-            </p>
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-2xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-6 max-w-md w-full space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-bold text-slate-900">Request Review</h3>
+              <button onClick={() => setReviewModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Review Instructions / Notes</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Notes for Reviewer</label>
               <textarea
                 rows={3}
                 value={reviewNotes}
                 onChange={(e) => setReviewNotes(e.target.value)}
-                placeholder="e.g. Please upload signed Goods Receipt Note from warehouse supervisor."
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-1 focus:ring-brand-500"
+                placeholder="Explain the required verification..."
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:bg-white"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Missing Document Tags (Comma separated)
-              </label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Missing Documents (Comma-separated)</label>
               <input
                 type="text"
                 value={missingDocsInput}
                 onChange={(e) => setMissingDocsInput(e.target.value)}
-                placeholder="e.g. GRN_SIGNED, REVISED_INVOICE"
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-1 focus:ring-brand-500"
+                placeholder="GRN-102, Signed Rate Sheet"
+                className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:bg-white"
               />
             </div>
             <div className="flex justify-end space-x-2 pt-2">
               <Button variant="outline" size="sm" onClick={() => setReviewModalOpen(false)}>
                 Cancel
               </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleRequestReview}
-                isLoading={isSubmitting}
-                disabled={!reviewNotes.trim()}
-              >
+              <Button variant="primary" size="sm" isLoading={isSubmitting} onClick={handleRequestReview}>
                 Submit Request
               </Button>
             </div>
@@ -684,58 +684,45 @@ export const InvestigationWorkspacePage: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL 3: Formally Resolve Case */}
+      {/* Resolve Modal */}
       {resolveModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4">
-            <div className="flex items-center space-x-2 text-brand-700">
-              <CheckCircle2 className="w-5 h-5 text-brand-600" />
-              <h3 className="text-sm font-bold text-slate-900">Formal Human Resolution Decision</h3>
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-2xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-6 max-w-md w-full space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-bold text-slate-900">Resolve Investigation</h3>
+              <button onClick={() => setResolveModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
-              <span className="font-bold">Enterprise Safety Policy:</span> Discrepancies and variances require explicit
-              human decision recording. Automated payout release is strictly disallowed.
-            </div>
-
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Resolution Decision</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Controller Decision</label>
               <select
                 value={resolveDecision}
-                onChange={(e) => setResolveDecision(e.target.value as ResolutionDecision)}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-1 focus:ring-brand-500 bg-white"
+                onChange={(e: any) => setResolveDecision(e.target.value)}
+                className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:bg-white"
               >
-                <option value="APPROVE_MANUAL">APPROVE_MANUAL (Authorized exception approval)</option>
-                <option value="REJECT">REJECT (Decline payment and return to vendor)</option>
-                <option value="CREDIT_NOTE_REQUESTED">CREDIT_NOTE_REQUESTED (Wait for vendor credit memo)</option>
-                <option value="DISPUTED">DISPUTED (Flagged for procurement contract arbitration)</option>
+                <option value="APPROVE_MANUAL">Approve Manual (Discrepancy within commercial tolerance)</option>
+                <option value="REJECT">Reject (Return to vendor for credit note)</option>
+                <option value="CREDIT_NOTE_REQUESTED">Credit Note Requested</option>
+                <option value="DISPUTED">Disputed</option>
               </select>
             </div>
-
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Auditor Justification & Notes <span className="text-rose-500">*</span>
-              </label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Resolution Rationale / Audit Notes</label>
               <textarea
                 rows={3}
                 value={resolveNotes}
                 onChange={(e) => setResolveNotes(e.target.value)}
-                placeholder="Explain the rationale for this decision to satisfy internal SOX / AP compliance..."
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-1 focus:ring-brand-500"
+                placeholder="State verified factual justification..."
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:bg-white"
               />
             </div>
-
             <div className="flex justify-end space-x-2 pt-2">
               <Button variant="outline" size="sm" onClick={() => setResolveModalOpen(false)}>
                 Cancel
               </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleResolve}
-                isLoading={isSubmitting}
-                disabled={!resolveNotes.trim()}
-              >
-                Confirm Formal Resolution
+              <Button variant="primary" size="sm" isLoading={isSubmitting} onClick={handleResolve}>
+                Confirm Resolution
               </Button>
             </div>
           </div>

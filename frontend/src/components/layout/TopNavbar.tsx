@@ -5,11 +5,11 @@ import {
   LogOut,
   User as UserIcon,
   Shield,
-  Activity,
   Menu,
   ChevronDown,
   Search,
-  Sparkles,
+  Upload,
+  CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useHealth } from '../../hooks/useHealth';
@@ -17,12 +17,16 @@ import { notificationService } from '../../services/notificationService';
 import { Badge } from '../common/Badge';
 
 interface TopNavbarProps {
-  onToggleSidebar?: () => void;
+  onToggleMobile?: () => void;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
-export const TopNavbar: React.FC<TopNavbarProps> = ({ onToggleSidebar }) => {
+export const TopNavbar: React.FC<TopNavbarProps> = ({
+  onToggleMobile,
+}) => {
   const { user, logout } = useAuth();
-  const { health } = useHealth(20000);
+  const { health } = useHealth(25000);
   const navigate = useNavigate();
   const [profileOpen, setProfileOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -62,67 +66,65 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onToggleSidebar }) => {
 
   return (
     <header className="h-16 bg-white border-b border-slate-200 sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 shrink-0">
-      {/* Left section: mobile hamburger & global search input */}
-      <div className="flex items-center space-x-3 flex-1 max-w-xl">
+      {/* Left: Mobile toggle & Global search input */}
+      <div className="flex items-center space-x-3 flex-1 max-w-lg">
         <button
-          onClick={onToggleSidebar}
-          className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 focus:outline-none"
-          aria-label="Toggle sidebar"
+          onClick={onToggleMobile}
+          className="lg:hidden p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 focus:outline-none"
+          aria-label="Toggle mobile menu"
         >
           <Menu className="w-5 h-5" />
         </button>
 
         {/* Global Search Bar */}
-        <form onSubmit={handleSearchSubmit} className="relative w-full max-w-md hidden sm:block">
+        <form onSubmit={handleSearchSubmit} className="relative w-full hidden sm:block">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="Search invoices, POs, suppliers, contracts (Press Enter)..."
+              placeholder="Search documents, invoices, purchase orders, or suppliers..."
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 focus:bg-white transition-all"
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 focus:bg-white transition-all"
             />
           </div>
         </form>
       </div>
 
-      {/* Right section: System health pill, notifications, user menu */}
-      <div className="flex items-center space-x-3.5">
-        {/* Quick Launch Investigation Pill */}
+      {/* Right: Primary action, DB status, notifications, profile */}
+      <div className="flex items-center space-x-3">
+        {/* Restrained Primary Action */}
         <button
-          onClick={() => navigate('/investigations')}
-          className="hidden md:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200 hover:bg-brand-100 transition-colors"
+          onClick={() => navigate('/documents/upload')}
+          className="hidden md:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white hover:bg-brand-700 shadow-2xs transition-colors"
         >
-          <Sparkles className="w-3.5 h-3.5 text-brand-600" />
-          <span>Investigation Center</span>
+          <Upload className="w-3.5 h-3.5" />
+          <span>Upload Document</span>
         </button>
 
-        {/* Real Backend / DB Health Pill */}
-        <div className="hidden sm:flex items-center space-x-1.5 text-xs px-2.5 py-1 rounded-full border bg-slate-50 border-slate-200">
-          <Activity
-            className={`w-3 h-3 ${
-              isConnected ? 'text-emerald-500 animate-pulse' : 'text-amber-500'
+        {/* Subtle DB Health Status */}
+        <div className="hidden lg:flex items-center space-x-1.5 text-xs px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-slate-600">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              isConnected ? 'bg-emerald-500' : 'bg-amber-500'
             }`}
           />
-          <span className="text-slate-500 text-[11px] font-medium">DB:</span>
-          <span className={`font-semibold capitalize text-[11px] ${isConnected ? 'text-emerald-700' : 'text-amber-700'}`}>
-            {health?.database || 'Connected'}
+          <span className="text-[11px] font-medium text-slate-500">System:</span>
+          <span className="text-[11px] font-semibold text-slate-700">
+            {isConnected ? 'Ready' : 'Connecting'}
           </span>
-          {health?.latency_ms !== undefined && (
-            <span className="text-slate-400 text-[10px]">({health.latency_ms}ms)</span>
-          )}
         </div>
 
-        {/* Notifications Icon Button */}
+        {/* Notifications Icon */}
         <button
           onClick={() => navigate('/notifications')}
-          className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 relative transition-colors"
+          className="p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 relative transition-colors"
           title="Notifications"
+          aria-label="View notifications"
         >
           <Bell className="w-4 h-4" />
           {unreadCount > 0 ? (
-            <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">
+            <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-brand-600 text-white text-[9px] font-bold flex items-center justify-center leading-none">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           ) : (
@@ -130,31 +132,35 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onToggleSidebar }) => {
           )}
         </button>
 
-        {/* User Profile Area */}
+        {/* User Profile Menu */}
         <div className="relative">
           <button
             onClick={() => setProfileOpen(!profileOpen)}
-            className="flex items-center space-x-2 p-1.5 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none"
+            className="flex items-center space-x-2 p-1 rounded-lg hover:bg-slate-100 transition-colors focus:outline-none"
           >
-            <div className="w-7 h-7 rounded-full bg-brand-100 text-brand-700 font-semibold flex items-center justify-center text-xs border border-brand-200">
+            <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-semibold flex items-center justify-center text-xs border border-slate-200">
               {user?.username ? user.username.substring(0, 2).toUpperCase() : <UserIcon className="w-3.5 h-3.5" />}
             </div>
             <div className="hidden md:flex flex-col text-left">
-              <span className="text-xs font-semibold text-slate-800 leading-tight">{user?.full_name || user?.username}</span>
-              <span className="text-[10px] text-slate-500 font-medium leading-none">{user?.role}</span>
+              <span className="text-xs font-semibold text-slate-800 leading-tight">
+                {user?.full_name || user?.username}
+              </span>
+              <span className="text-[10px] text-slate-500 font-medium leading-none">
+                {user?.role}
+              </span>
             </div>
             <ChevronDown className="w-3 h-3 text-slate-400" />
           </button>
 
           {profileOpen && (
             <div
-              className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-200 py-1 z-50 animate-in fade-in slide-in-from-top-1"
+              className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-50"
               onMouseLeave={() => setProfileOpen(false)}
             >
-              <div className="px-4 py-3 border-b border-slate-100">
-                <p className="text-xs text-slate-500">Authenticated user</p>
-                <p className="text-sm font-semibold text-slate-900 truncate">{user?.email}</p>
-                <div className="mt-1.5">
+              <div className="px-4 py-2.5 border-b border-slate-100">
+                <p className="text-[11px] text-slate-400">Signed in as</p>
+                <p className="text-xs font-semibold text-slate-900 truncate">{user?.email}</p>
+                <div className="mt-1">
                   <Badge variant="role">{user?.role}</Badge>
                 </div>
               </div>
@@ -163,16 +169,16 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onToggleSidebar }) => {
                   setProfileOpen(false);
                   navigate('/settings');
                 }}
-                className="w-full text-left px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center"
+                className="w-full text-left px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center transition-colors"
               >
-                <Shield className="w-4 h-4 mr-2.5 text-slate-400" />
-                Security & Preferences
+                <Shield className="w-3.5 h-3.5 mr-2 text-slate-400" />
+                Settings & Policies
               </button>
               <button
                 onClick={handleLogout}
-                className="w-full text-left px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 flex items-center border-t border-slate-100"
+                className="w-full text-left px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 flex items-center border-t border-slate-100 transition-colors"
               >
-                <LogOut className="w-4 h-4 mr-2.5 text-rose-500" />
+                <LogOut className="w-3.5 h-3.5 mr-2 text-rose-500" />
                 Sign Out
               </button>
             </div>
